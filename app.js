@@ -123,8 +123,9 @@
         return Stitch.undistort(p.x * video.videoWidth, p.y * video.videoHeight,
                                 video.videoWidth, video.videoHeight);
       });
-      var H = Stitch.homography(src, Stitch.defaultDst(slot));
-      if (H) Stitch.drawWarped(ctx, video, video.videoWidth, video.videoHeight, H);
+      var dst = Stitch.defaultDst(slot);
+      var H = Stitch.homography(src, dst);
+      if (H) Stitch.drawWarpedFeathered(ctx, video, video.videoWidth, video.videoHeight, H, dst);
     });
     if (!any) {
       ctx.fillStyle = "#93a1b8"; ctx.font = "bold 20px system-ui"; ctx.textAlign = "center";
@@ -187,8 +188,9 @@
         return Stitch.undistort(p.x * video.videoWidth, p.y * video.videoHeight,
                                 video.videoWidth, video.videoHeight);
       });
-      var H = Stitch.homography(src, Stitch.defaultDst(slot));
-      if (H) Stitch.drawWarped(tctx, video, video.videoWidth, video.videoHeight, H);
+      var dst = Stitch.defaultDst(slot);
+      var H = Stitch.homography(src, dst);
+      if (H) Stitch.drawWarpedFeathered(tctx, video, video.videoWidth, video.videoHeight, H, dst);
     });
     if (!any && new URLSearchParams(location.search).get("demo3d")) {
       // Synthetic top-down road texture, only to preview the OEM-style
@@ -422,6 +424,22 @@
       setStatus("AI model တင်လို့ မရဘူး — internet လိုတယ် (ပထမအကြိမ် ~5MB)။");
     });
   });
+
+  // ---- frozen-frame watchdog ----
+  var wdLastTime = -1, wdStuck = 0;
+  setInterval(function () {
+    var live = document.getElementById("liveVideo");
+    var warn = document.getElementById("warnBar");
+    if (!live.srcObject || live.classList.contains("hidden")) {
+      wdStuck = 0; return;
+    }
+    if (live.currentTime === wdLastTime) wdStuck++;
+    else { wdStuck = 0; wdLastTime = live.currentTime; }
+    if (wdStuck >= 2) {
+      warn.textContent = "⚠ Camera ပုံရပ်နေတယ် — feed ရပ်သွားနိုင်တယ်၊ မယုံကြည်ပါနဲ့";
+      warn.classList.remove("hidden");
+    }
+  }, 1000);
 
   refreshDevices(); render();
     }).catch(function (err) {

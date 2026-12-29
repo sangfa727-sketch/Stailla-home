@@ -121,7 +121,42 @@
     return [{x:0.08,y:0.25},{x:0.92,y:0.25},{x:0.78,y:0.95},{x:0.22,y:0.95}];
   }
 
+  // Feathered warp: render to temp canvas, fade alpha at destination
+  // edges so neighbouring cameras blend at seams instead of hard lines.
+  var featherTmp = null;
+  function drawWarpedFeathered(ctx, img, imgW, imgH, H, dst, feather) {
+    feather = feather || 46;
+    var W = ctx.canvas.width, Hh = ctx.canvas.height;
+    if (typeof document === "undefined") {
+      drawWarped(ctx, img, imgW, imgH, H); return;
+    }
+    if (!featherTmp) featherTmp = document.createElement("canvas");
+    featherTmp.width = W; featherTmp.height = Hh;
+    var tctx = featherTmp.getContext("2d");
+    tctx.clearRect(0, 0, W, Hh);
+    drawWarped(tctx, img, imgW, imgH, H);
+    // alpha mask: 1 inside dst shrunk by feather, 0 at dst edge.
+    var xs = dst.map(function (p) { return p.x; });
+    var ys = dst.map(function (p) { return p.y; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
+    var y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    tctx.globalCompositeOperation = "destination-in";
+    function grad(xa, ya, xb, yb) {
+      var g = tctx.createLinearGradient(xa, ya, xb, yb);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(1, "rgba(0,0,0,1)");
+      tctx.fillStyle = g; tctx.fillRect(0, 0, W, Hh);
+    }
+    grad(x0, 0, x0 + feather, 0);
+    grad(x1, 0, x1 - feather, 0);
+    grad(0, y0, 0, y0 + feather);
+    grad(0, y1, 0, y1 - feather);
+    tctx.globalCompositeOperation = "source-over";
+    ctx.drawImage(featherTmp, 0, 0);
+  }
+
   var api = { homography: homography, applyH: applyH, drawWarped: drawWarped,
+              drawWarpedFeathered: drawWarpedFeathered,
               setFisheye: setFisheye, undistort: undistort,
               defaultDst: defaultDst, defaultSrc: defaultSrc };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
