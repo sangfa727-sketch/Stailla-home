@@ -15,6 +15,12 @@
   state.calibPoints = [];
   var calib = {};
   try { calib = JSON.parse(localStorage.getItem("car360-calib") || "{}"); } catch (e) { calib = {}; }
+  var Render = window.Car360Render;
+  state.car = { type: "suv", color: "#8a929c", plate: "" };
+  try { Object.assign(state.car, JSON.parse(localStorage.getItem("car360-car") || "{}")); } catch (e) {}
+  state.carImage = null;
+  var savedImg = localStorage.getItem("car360-car-image");
+  if (savedImg) { state.carImage = new Image(); state.carImage.src = savedImg; }
 
   var ZONE_LABEL = { frontLeft: "ရှေ့-ဘယ်", front: "ရှေ့", frontRight: "ရှေ့-ညာ",
     right: "ညာ", rearRight: "နောက်-ညာ", rear: "နောက်", rearLeft: "နောက်-ဘယ်", left: "ဘယ်" };
@@ -46,20 +52,10 @@
   }
 
   function drawCar(cx, cy, w, h) {
-    ctx.save();
-    ctx.fillStyle = "#d7dee9";
-    roundRect(cx - w / 2, cy - h / 2, w, h, 26); ctx.fill();
-    ctx.fillStyle = "#26313f";
-    roundRect(cx - w / 2 + 12, cy - h / 2 + 34, w - 24, h * 0.34, 16); ctx.fill();
-    ctx.fillStyle = "#39485c";
-    roundRect(cx - w / 2 + 12, cy + h * 0.08, w - 24, h * 0.26, 14); ctx.fill();
-    ctx.fillStyle = "#f5b544";
-    ctx.fillRect(cx - w / 2 + 8, cy - h / 2 + 4, 18, 8);
-    ctx.fillRect(cx + w / 2 - 26, cy - h / 2 + 4, 18, 8);
-    ctx.fillStyle = "#f0564f";
-    ctx.fillRect(cx - w / 2 + 8, cy + h / 2 - 12, 18, 8);
-    ctx.fillRect(cx + w / 2 - 26, cy + h / 2 - 12, 18, 8);
-    ctx.restore();
+    Render.drawCarTop(ctx, cx, cy, w, h, {
+      type: state.car.type, color: state.car.color,
+      plate: state.car.plate, image: state.carImage
+    });
   }
   function roundRect(x, y, w, h, r) {
     ctx.beginPath();
@@ -69,18 +65,7 @@
   }
 
   function ground() {
-    ctx.fillStyle = "#141a23"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 1;
-    var off = (state.phase * 40) % 56;
-    for (var x = -56; x < canvas.width + 56; x += 56) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-    }
-    for (var y = -56 + off; y < canvas.height + 56; y += 56) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
-    }
-    // parking lines
-    ctx.strokeStyle = "rgba(245,181,68,.75)"; ctx.lineWidth = 4;
-    ctx.strokeRect(canvas.width / 2 - 150, 30, 300, canvas.height - 60);
+    Render.drawGround(ctx, canvas.width, canvas.height, state.phase);
   }
 
   function zoneArcs(cx, cy, d) {
@@ -90,6 +75,7 @@
     L.ZONES.forEach(function (z) {
       var lv = L.warningLevel(d[z]);
       var a = angles[z] * Math.PI / 180;
+      if (d[z] === null || d[z] === undefined) return;
       var r = 105 + Math.min(d[z], 3.5) * 42;
       ctx.strokeStyle = cols[lv]; ctx.lineWidth = 20;
       ctx.beginPath(); ctx.arc(cx, cy, r, a - 0.32, a + 0.32); ctx.stroke();
@@ -150,32 +136,26 @@
   }
 
   function drawCamera(view, d) {
-    // Simulated single-camera feed: perspective ground + obstacle box.
-    var g = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    g.addColorStop(0, "#243447"); g.addColorStop(0.45, "#182230"); g.addColorStop(1, "#10161f");
-    ctx.fillStyle = g; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = "rgba(255,255,255,.14)";
-    for (var i = -6; i <= 6; i++) {
-      ctx.beginPath();
-      ctx.moveTo(canvas.width / 2 + i * 26, canvas.height * 0.45);
-      ctx.lineTo(canvas.width / 2 + i * 150, canvas.height); ctx.stroke();
-    }
     var zone = view === "front" ? "front" : view === "rear" ? "rear" : view;
     var dist = d[zone];
-    var s = Math.max(40, 320 - dist * 62);
-    ctx.fillStyle = "#3d4c61";
-    roundRect(canvas.width / 2 - s / 2, canvas.height * 0.72 - s * 0.72, s, s * 0.72, 10); ctx.fill();
-    ctx.fillStyle = "#e8edf5"; ctx.font = "bold 20px system-ui"; ctx.textAlign = "center";
-    ctx.fillText("အတားအဆီး " + dist.toFixed(1) + " m",
-                 canvas.width / 2, canvas.height * 0.72 - s * 0.72 - 14);
-    // guide lines
-    ctx.strokeStyle = L.warningLevel(dist) >= 2 ? "#f0564f" : "#2dd4bf"; ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(canvas.width / 2 - 70, canvas.height * 0.55);
-    ctx.lineTo(canvas.width / 2 - 190, canvas.height); ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(canvas.width / 2 + 70, canvas.height * 0.55);
-    ctx.lineTo(canvas.width / 2 + 190, canvas.height); ctx.stroke();
+    Render.drawScene(ctx, canvas.width, canvas.height, view, dist, state.phase);
+    if (dist !== null && dist !== undefined) {
+      ctx.fillStyle = "rgba(10,14,20,.72)";
+      roundRect(canvas.width / 2 - 110, canvas.height * 0.60, 220, 36, 10); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = "bold 19px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("အတားအဆီး " + dist.toFixed(1) + " m", canvas.width / 2, canvas.height * 0.60 + 24);
+    }
+    // parking guide lines, bending with steering
+    var bend = L.pathOffset(state.steer, 3) * 60;
+    ctx.strokeStyle = dist !== null && L.warningLevel(dist) >= 2 ? "#f0564f" : "#2dd4bf";
+    ctx.lineWidth = 5;
+    [-1, 1].forEach(function (side) {
+      ctx.beginPath();
+      ctx.moveTo(canvas.width / 2 + side * 70 + bend * 0.3, canvas.height * 0.55);
+      ctx.quadraticCurveTo(canvas.width / 2 + side * 130 + bend * 0.7, canvas.height * 0.78,
+                           canvas.width / 2 + side * 200 + bend, canvas.height);
+      ctx.stroke();
+    });
     var names = { front: "ရှေ့ CAMERA", rear: "နောက် CAMERA", left: "ဘယ် CAMERA", right: "ညာ CAMERA" };
     label(names[view]);
   }
@@ -459,6 +439,8 @@
   render();
 
   // Kiosk autostart: ?autocam=front (head unit boot)
+  var viewParam = new URLSearchParams(location.search).get("view");
+  if (viewParam && L.isSlot(viewParam)) { state.manual = viewParam; render(); }
   if (new URLSearchParams(location.search).get("demo") === "1")
     document.getElementById("demoSensorBtn").click();
   if (new URLSearchParams(location.search).get("stitch") === "1")

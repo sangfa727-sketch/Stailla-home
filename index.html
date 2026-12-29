@@ -87,6 +87,21 @@
     </div>
     <p class="hint" id="sensorStatus">ESP32 firmware (firmware/esp32_ultrasonic.ino) က JSON line ပို့တယ်။ Web Serial က desktop Chrome မှာရတယ် — Android head unit အတွက် native slice လိုမယ်။</p>
 
+    <h2>ကိုယ့်ကား (အမျိုးအစား / အရောင်)</h2>
+    <div class="btnrow" id="carTypeBtns">
+      <button data-type="sedan">Sedan</button>
+      <button data-type="suv">SUV</button>
+      <button data-type="pickup">Pickup</button>
+      <button data-type="van">Van</button>
+    </div>
+    <div class="btnrow" id="carColorBtns" style="margin-top:8px"></div>
+    <div class="btnrow" style="margin-top:8px">
+      <button id="carPhotoBtn">🖼 ကိုယ့်ကားပုံ တင်</button>
+      <button id="carPhotoClear">ပုံဖျက်</button>
+      <input type="file" id="carPhotoInput" accept="image/*" class="hidden">
+    </div>
+    <p class="hint">ကားအပေါ်စီးပုံ (transparent PNG ဆို အကောင်းဆုံး) တင်ရင် bird view မှာ ကိုယ့်ကားအစစ် ပေါ်မယ်။ Camera အစစ်ချိတ်ရင် မြင်ကွင်းက camera ကပဲ လာတယ်။</p>
+
     <div class="btnrow">
       <button id="playBtn" class="primary">▶ Scenario စတင်</button>
     </div>
@@ -99,6 +114,7 @@
 <script src="camera.js"></script>
 <script src="stitch.js"></script>
 <script src="sensors.js"></script>
+<script src="render.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

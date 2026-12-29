@@ -8,7 +8,17 @@ Android head unit မှာ ပြသဖို့ ရည်ရွယ်ထား
 > 2026-12-29 မှာ Car360 အတွက် သုံးဖို့ ဆုံးဖြတ်ခဲ့တယ်။ နာမည်ကို
 > `Stailla-Car360` လို့ ပြောင်းရန် ကျန်သေးတယ် (Settings → General → Rename)။
 
-## အခုအခြေအနေ — Slice 4 (Ultrasonic အကွာအဝေး)
+## အခုအခြေအနေ — Slice 6 (Realistic rendering)
+
+ကားအရုပ် 2D အစား အသေးစိတ်ကား (metallic body၊ glasshouse၊ sunroof၊
+မှန်၊ မီး၊ ဘီး၊ တံခါး) + asphalt မြေပြင် parking bay + လမ်းမြင်ကွင်း
+(အဆောက်အအုံ၊ သစ်ပင်၊ လမ်းအမှတ်အသား၊ ရှေ့ကား) ရေးဆွဲပြတယ်
+(`render.js`)။ ကားအမျိုးအစား Sedan/SUV/Pickup/Van + အရောင် ရွေးလို့ရ၊
+ကိုယ့်ကား အပေါ်စီးပုံ တင်ရင် bird view မှာ အဲဒီပုံအစစ် ပေါ်တယ်။
+Camera အစစ်ချိတ်ရင် မြင်ကွင်းက camera feed ကပဲ လာတယ် — ဒီ scene က
+camera မရှိချိန် simulator အတွက်ပါ။
+
+## Slice 4 (Ultrasonic အကွာအဝေး)
 
 ESP32 + HC-SR04/JSN-SR04T ၈ လုံး firmware (`firmware/esp32_ultrasonic.ino`)
 က JSON line ပို့တယ်၊ player က Web Serial နဲ့ ဖတ်ပြီး zone ၈ ခုရဲ့
