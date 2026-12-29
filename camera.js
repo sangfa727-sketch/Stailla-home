@@ -26,7 +26,8 @@
     stop(slot);
     var video = deviceId
       ? { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
-      : { width: { ideal: 1280 }, height: { ideal: 720 } };
+      : { facingMode: { ideal: "environment" },
+          width: { ideal: 1280 }, height: { ideal: 720 } };
     return navigator.mediaDevices.getUserMedia({ video: video, audio: false })
       .then(function (stream) {
         streams[slot] = stream;
