@@ -317,7 +317,185 @@
     ctx.fillStyle = bonnet; ctx.fillRect(0, H * 0.93, W, H * 0.07);
   }
 
-  var api = { drawGround: drawGround, drawCarTop: drawCarTop, drawScene: drawScene, shade: shade };
+
+  // ---- 3D orbit view: tiny painter's-algorithm renderer, no library ----
+  // World: x right, y forward (front of car = +y), z up. Metres.
+  function project(p, cam, W, H) {
+    var cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    var x1 = p[0] * cy - p[1] * sy;
+    var y1 = p[0] * sy + p[1] * cy;
+    var cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    // pitch 0 = side view (z up), pitch PI/2 = top view (forward up)
+    var up = p[2] * cp - y1 * sp;
+    var depth = y1 * cp + p[2] * sp; // larger = farther from viewer
+    var scale = cam.scale * Math.max(0.55, 1 - depth * 0.035);
+    return { x: W / 2 + x1 * scale, y: H * 0.58 - up * scale, depth: depth };
+  }
+
+  function faceNormal(pts) {
+    var a = pts[0], b = pts[1], c = pts[2];
+    var u = [b[0]-a[0], b[1]-a[1], b[2]-a[2]];
+    var v = [c[0]-a[0], c[1]-a[1], c[2]-a[2]];
+    var n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
+    var len = Math.hypot(n[0], n[1], n[2]) || 1;
+    return [n[0]/len, n[1]/len, n[2]/len];
+  }
+
+  // Extrude a side profile [[y,z],...] across width x0..x1.
+  function extrude(faces, profile, x0, x1, color, kind) {
+    var n = profile.length;
+    faces.push({ pts: profile.map(function (p) { return [x0, p[0], p[1]]; }), color: color, kind: kind });
+    faces.push({ pts: profile.slice().reverse().map(function (p) { return [x1, p[0], p[1]]; }), color: color, kind: kind });
+    for (var i = 0; i < n; i++) {
+      var a = profile[i], b = profile[(i + 1) % n];
+      faces.push({ pts: [[x0, a[0], a[1]], [x0, b[0], b[1]], [x1, b[0], b[1]], [x1, a[0], a[1]]],
+                   color: color, kind: kind });
+    }
+  }
+
+  function box(faces, cx, cy, cz, sx, sy, sz, color, kind) {
+    var x0 = cx - sx/2, x1 = cx + sx/2, y0 = cy - sy/2, y1 = cy + sy/2;
+    var z0 = cz, z1 = cz + sz;
+    var quads = [
+      [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],
+      [[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],
+      [[x1,y0,z0],[x0,y0,z0],[x0,y0,z1],[x1,y0,z1]],
+      [[x1,y1,z0],[x1,y0,z0],[x1,y0,z1],[x1,y1,z1]],
+      [[x0,y0,z0],[x0,y1,z0],[x0,y1,z1],[x0,y0,z1]]
+    ];
+    quads.forEach(function (q) { faces.push({ pts: q, color: color, kind: kind }); });
+  }
+
+  function carFaces(type, color) {
+    var faces = [];
+    var L = type === "van" ? 5.0 : 4.6, Wd = 1.85;
+    var bodyH = type === "suv" || type === "van" ? 0.95 : 0.82;
+    // lower body profile (y,z), front = +y
+    var body = [[-L/2, 0.28], [-L/2, bodyH - 0.12], [-L/2 + 0.25, bodyH],
+                [L/2 - 0.55, bodyH], [L/2 - 0.08, bodyH - 0.28], [L/2, 0.42],
+                [L/2 - 0.12, 0.24], [-L/2 + 0.12, 0.24]];
+    extrude(faces, body, -Wd/2, Wd/2, color, "body");
+    // cabin
+    var cab;
+    if (type === "van") cab = [[-L/2 + 0.15, bodyH], [-L/2 + 0.15, 1.95], [L/2 - 1.15, 1.95], [L/2 - 0.55, bodyH]];
+    else if (type === "suv") cab = [[-L/2 + 0.35, bodyH], [-L/2 + 0.55, 1.72], [0.55, 1.72], [1.35, bodyH]];
+    else if (type === "pickup") cab = [[-0.35, bodyH], [-0.25, 1.62], [0.75, 1.62], [1.45, bodyH]];
+    else cab = [[-1.55, bodyH], [-1.05, 1.42], [0.35, 1.42], [1.30, bodyH]];
+    extrude(faces, cab, -Wd/2 + 0.14, Wd/2 - 0.14, "#22303c", "glass");
+    // roof panel on cabin top
+    var topZ = Math.max.apply(null, cab.map(function (p) { return p[1]; }));
+    var topPts = cab.filter(function (p) { return p[1] === topZ; });
+    if (topPts.length >= 2) {
+      var yA = Math.min(topPts[0][0], topPts[1][0]), yB = Math.max(topPts[0][0], topPts[1][0]);
+      box(faces, 0, (yA + yB) / 2, topZ, Wd - 0.34, Math.max(0.3, yB - yA - 0.1), 0.045, color, "body");
+    }
+    // pickup bed walls
+    if (type === "pickup") {
+      box(faces, 0, -L/2 + 0.95, bodyH, Wd - 0.1, 1.8, 0.06, shade(color, 0.7), "body");
+    }
+    // lights
+    box(faces, -Wd/2 + 0.32, L/2 - 0.06, 0.58, 0.5, 0.1, 0.16, "#fff2c4", "light");
+    box(faces, Wd/2 - 0.32, L/2 - 0.06, 0.58, 0.5, 0.1, 0.16, "#fff2c4", "light");
+    box(faces, -Wd/2 + 0.34, -L/2 + 0.03, 0.62, 0.54, 0.08, 0.15, "#c22e24", "light");
+    box(faces, Wd/2 - 0.34, -L/2 + 0.03, 0.62, 0.54, 0.08, 0.15, "#c22e24", "light");
+    // mirrors
+    box(faces, -Wd/2 - 0.09, 1.05, bodyH + 0.12, 0.2, 0.12, 0.14, color, "body");
+    box(faces, Wd/2 + 0.09, 1.05, bodyH + 0.12, 0.2, 0.12, 0.14, color, "body");
+    return faces;
+  }
+
+  function wheel3d(ctx, cx, cy, cz, r, cam, W, H) {
+    // tyre as projected disc + hub
+    var c = project([cx, cy, cz], cam, W, H);
+    var edge = project([cx, cy + r, cz], cam, W, H);
+    var top = project([cx, cy, cz + r], cam, W, H);
+    var rx = Math.max(4, Math.abs(edge.x - c.x) + Math.abs(edge.y - c.y) * 0.4);
+    var ry = Math.max(4, Math.abs(top.y - c.y));
+    ctx.fillStyle = "#121315";
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#aab2bb";
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 0.45, ry * 0.45, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#3a3f45";
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 0.16, ry * 0.16, 0, 0, 7); ctx.fill();
+    return c.depth;
+  }
+
+  // opts: {type,color,yaw,pitch,distances:{zone:m}, warningLevel:fn}
+  function draw3D(ctx, W, H, opts) {
+    var cam = { yaw: opts.yaw || 0.7, pitch: opts.pitch || 0.52, scale: Math.min(W, H) * 0.108 };
+    var sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#8fb8dc"); sky.addColorStop(0.45, "#d7e6ef"); sky.addColorStop(0.46, "#6d7c5e");
+    sky.addColorStop(1, "#4c5a42");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+    var faces = [];
+    // asphalt pad 13x13 with parking bay
+    box(faces, 0, 0, -0.06, 13, 13, 0.06, "#383c42", "ground");
+    // bay lines as thin boxes
+    [[-1.5, 0, 0.09, 7.5], [1.5, 0, 0.09, 7.5]].forEach(function (ln) {
+      box(faces, ln[0], ln[1], 0.001, ln[2], ln[3], 0.012, "#e8e8e2", "line");
+    });
+    box(faces, 0, 3.75, 0.001, 3.1, 0.09, 0.012, "#e8e8e2", "line");
+
+    // obstacle blocks at zone distances
+    var zonePos = { front: [0, 1], frontRight: [0.72, 0.72], right: [1, 0],
+                    rearRight: [0.72, -0.72], rear: [0, -1], rearLeft: [-0.72, -0.72],
+                    left: [-1, 0], frontLeft: [-0.72, 0.72] };
+    var d = opts.distances || {};
+    Object.keys(zonePos).forEach(function (z) {
+      var dist = d[z];
+      if (dist === null || dist === undefined) return;
+      var base = Math.abs(zonePos[z][0]) > 0.9 ? 1.0 : Math.abs(zonePos[z][1]) > 0.9 ? 2.35 : 1.9;
+      var r = base + Math.min(dist, 3.2);
+      var lv = opts.warningLevel ? opts.warningLevel(dist) : 0;
+      var col = ["#5d6b7a", "#c9a13c", "#d96f35", "#c22e24"][lv];
+      box(faces, zonePos[z][0] * r, zonePos[z][1] * r, 0, 0.55, 0.55, 0.75, col, "obstacle");
+    });
+
+    faces = faces.concat(carFaces(opts.type || "suv", opts.color || "#8a929c"));
+
+    var light = [0.45, 0.55, 0.75];
+    var groundFaces = faces.filter(function (f) { return f.kind === "ground" || f.kind === "line"; });
+    var restFaces = faces.filter(function (f) { return f.kind !== "ground" && f.kind !== "line"; });
+    var drawn = groundFaces.concat(restFaces).map(function (f) {
+      var pts = f.pts.map(function (p) { return project(p, cam, W, H); });
+      var depth = pts.reduce(function (s, p) { return s + p.depth; }, 0) / pts.length;
+      var n = faceNormal(f.pts);
+      var diff = Math.abs(n[0] * light[0] + n[1] * light[1] + n[2] * light[2]);
+      return { pts: pts, depth: depth, color: f.color, kind: f.kind, shadeF: 0.55 + diff * 0.65 };
+    }); 
+    var groundDrawn = drawn.slice(0, groundFaces.length);
+    var restDrawn = drawn.slice(groundFaces.length)
+      .sort(function (a, b) { return b.depth - a.depth; }); // far first
+    drawn = groundDrawn.concat(restDrawn);
+
+    // car shadow
+    var sh = project([0.25, -0.2, 0.01], cam, W, H);
+    ctx.fillStyle = "rgba(0,0,0,.35)";
+    ctx.beginPath(); ctx.ellipse(sh.x, sh.y, cam.scale * 1.35, cam.scale * 0.62, 0, 0, 7); ctx.fill();
+
+    var drawFace = function (f) {
+      ctx.beginPath();
+      f.pts.forEach(function (p, i) { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+      ctx.closePath();
+      ctx.fillStyle = f.kind === "glass"
+        ? shade("#33475a", f.shadeF + 0.25)
+        : shade(f.color[0] === "#" ? f.color : "#888888", f.shadeF);
+      if (f.color[0] !== "#") ctx.fillStyle = f.color;
+      ctx.fill();
+      if (f.kind === "body" || f.kind === "glass") {
+        ctx.strokeStyle = "rgba(0,0,0,.22)"; ctx.lineWidth = 1; ctx.stroke();
+      }
+    };
+    groundDrawn.forEach(drawFace);
+    // wheels under bodywork so far wheels hide behind the car
+    var L = opts.type === "van" ? 5.0 : 4.6;
+    [[-0.95, L/2 - 0.95], [0.95, L/2 - 0.95], [-0.95, -L/2 + 0.95], [0.95, -L/2 + 0.95]]
+      .forEach(function (wp) { wheel3d(ctx, wp[0], wp[1], 0.34, 0.34, cam, W, H); });
+    restDrawn.forEach(drawFace);
+  }
+
+  var api = { drawGround: drawGround, drawCarTop: drawCarTop, drawScene: drawScene, draw3D: draw3D, shade: shade };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.Car360Render = api;
 })(typeof window !== "undefined" ? window : globalThis);

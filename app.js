@@ -30,6 +30,7 @@
   state.sensorDistances = null;
   state.sensorAt = 0;
   state.beepOn = true;
+  state.yaw = 0.7; state.pitch = 0.52;
 
   function distances() {
     var d = {};
@@ -169,8 +170,17 @@
 
   function render() {
     var d = distances();
-    state.view = L.activeView(state.gear, state.manual);
-    if (state.view === "bird" && state.stitch) drawStitched(d);
+    state.view = state.manual === "3d" && state.gear !== "R"
+      ? "3d" : L.activeView(state.gear, state.manual);
+    if (state.view === "3d") {
+      Render.draw3D(ctx, canvas.width, canvas.height, {
+        type: state.car.type, color: state.car.color,
+        yaw: state.yaw, pitch: state.pitch,
+        distances: d, warningLevel: L.warningLevel
+      });
+      label("3D VIEW — ဆွဲလှည့်ပါ");
+    }
+    else if (state.view === "bird" && state.stitch) drawStitched(d);
     else if (state.view === "bird") drawBird(d);
     else drawCamera(state.view, d);
     // Live camera overlay: real feed replaces the simulated camera view.
@@ -440,7 +450,7 @@
 
   // Kiosk autostart: ?autocam=front (head unit boot)
   var viewParam = new URLSearchParams(location.search).get("view");
-  if (viewParam && L.isSlot(viewParam)) { state.manual = viewParam; render(); }
+  if (viewParam && (L.isSlot(viewParam) || viewParam === "3d")) { state.manual = viewParam; render(); }
   if (new URLSearchParams(location.search).get("demo") === "1")
     document.getElementById("demoSensorBtn").click();
   if (new URLSearchParams(location.search).get("stitch") === "1")
