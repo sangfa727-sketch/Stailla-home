@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stailla Car360 — 360° Player Simulator</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">360</span>
+    <div><h1>Stailla Car360</h1><p>ကားပတ်လည် 360° ကင်မရာ Player — Simulator</p></div>
+  </div>
+  <div class="badge-sim">SIMULATION · camera အစစ် မချိတ်ရသေး</div>
+</header>
+
+<main>
+  <section class="stage">
+    <canvas id="view" width="880" height="620"></canvas>
+    <div id="warnBar" class="warn hidden"></div>
+  </section>
+
+  <aside class="panel">
+    <h2>View ရွေးရန်</h2>
+    <div class="btnrow" id="viewBtns">
+      <button data-view="bird" class="active">အပေါ်စီး 360°</button>
+      <button data-view="front">ရှေ့</button>
+      <button data-view="rear">နောက်</button>
+      <button data-view="left">ဘယ်</button>
+      <button data-view="right">ညာ</button>
+    </div>
+
+    <h2>Gear</h2>
+    <div class="btnrow" id="gearBtns">
+      <button data-gear="P">P</button>
+      <button data-gear="R">R နောက်ဆုတ်</button>
+      <button data-gear="N">N</button>
+      <button data-gear="D" class="active">D ရှေ့ထွက်</button>
+    </div>
+    <p class="hint">R ထည့်လိုက်ရင် နောက် view ကို အလိုအလျောက် ပြောင်းပေးမယ် (ကားအစစ် head unit လိုပဲ)။</p>
+
+    <h2>Steering <span id="steerVal">0°</span></h2>
+    <input type="range" id="steer" min="-35" max="35" value="0">
+
+    <h2>အတားအဆီး အကွာအဝေး (sensor simulation)</h2>
+    <ul id="zones" class="zones"></ul>
+
+    <div class="btnrow">
+      <button id="playBtn" class="primary">▶ Scenario စတင်</button>
+    </div>
+    <p class="hint">အကွာအဝေးတွေက simulation data ပါ။ အစစ်မှာ ultrasonic/radar sensor ကနေ ယူရမယ် — camera ပုံကနေချည်း တိုင်းလို့ မရဘူး။</p>
+  </aside>
+</main>
+
+<footer>Stailla Car360 · Slice 1 simulator — နောက်အဆင့်: USB camera အစစ် + calibration stitching</footer>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

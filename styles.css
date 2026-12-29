@@ -1,0 +1,27 @@
+:root{--bg:#0d1117;--panel:#161c26;--line:#2a3446;--text:#e8edf5;--muted:#93a1b8;--accent:#2dd4bf;--warn:#f5b544;--danger:#f0564f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans Myanmar","Pyidaungsu",system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{background:var(--accent);color:#06231f;font-weight:800;border-radius:12px;padding:10px 12px}
+h1{margin:0;font-size:20px} header p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.badge-sim{border:1px solid var(--warn);color:var(--warn);border-radius:999px;padding:6px 12px;font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;padding:16px;max-width:1280px;margin:0 auto}
+.stage{position:relative;background:#0a0e14;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+canvas{width:100%;height:auto;display:block}
+.warn{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(120,20,16,.92);border-radius:10px;padding:10px 14px;font-weight:700;text-align:center}
+.hidden{display:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.panel h2{font-size:14px;margin:16px 0 8px;color:var(--muted)} .panel h2:first-child{margin-top:0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+button{background:#1e2735;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;font:inherit;font-size:14px}
+button.active{background:var(--accent);color:#06231f;border-color:var(--accent);font-weight:700}
+button.primary{width:100%;font-weight:700}
+input[type=range]{width:100%}
+.hint{color:var(--muted);font-size:12.5px;line-height:1.6}
+.zones{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.zones li{background:#1e2735;border-radius:8px;padding:7px 10px;font-size:13px;display:flex;justify-content:space-between}
+.zones li.lv1{outline:1px solid var(--warn)} .zones li.lv2{outline:1px solid #f07f4f}
+.zones li.lv3{outline:2px solid var(--danger);color:#ffb3ae}
+footer{padding:14px 18px;color:var(--muted);font-size:12.5px;text-align:center}
+@media(max-width:820px){main{grid-template-columns:1fr}}

@@ -1,0 +1,39 @@
+# Stailla Car360
+
+ကားပတ်လည် **360° surround-view camera player** — ရှေ့/နောက်/ဘယ်/ညာ fisheye
+camera ၄ လုံးကနေ အပေါ်စီး bird view ဖန်တီးပြီး အတားအဆီး အကွာအဝေးနဲ့တကွ
+Android head unit မှာ ပြသဖို့ ရည်ရွယ်ထားတဲ့ project။
+
+> Repo မှတ်ချက်: ဒီ repo က အရင်က `Stailla-home` (အလွတ်) ဖြစ်ပြီး
+> 2026-12-29 မှာ Car360 အတွက် သုံးဖို့ ဆုံးဖြတ်ခဲ့တယ်။ နာမည်ကို
+> `Stailla-Car360` လို့ ပြောင်းရန် ကျန်သေးတယ် (Settings → General → Rename)။
+
+## အခုအခြေအနေ — Slice 1 (Simulator)
+
+Camera အစစ် မချိတ်ရသေးဘူး။ Browser မှာ ဖွင့်လို့ရတဲ့ simulator ပါတယ်:
+
+- အပေါ်စီး 360° bird view (ကား + ပတ်လည် zone ၈ ခု + အကွာအဝေး label)
+- ရှေ့ / နောက် / ဘယ် / ညာ camera view ပြောင်းကြည့်လို့ရ
+- Gear R ထည့်ရင် နောက် view အလိုအလျောက် ပြောင်း (safety rule)
+- Steering slider နဲ့ trajectory လမ်းကြောင်း ကွေးပုံ
+- အတားအဆီး အကွာအဝေး warning အဆင့် ၄ ဆင့် (simulation data)
+
+ဖွင့်ရန်: `index.html` ကို browser မှာ ဖွင့်ပါ။ Test: `node tests/logic.test.js`
+
+## အမှန်တရား (မဖုံးကွယ်ရန်)
+
+- 360 view အစစ်အတွက် fisheye camera ၄ လုံး + calibration + stitching လိုတယ်
+- အကွာအဝေး အတိအကျအတွက် ultrasonic/radar sensor လိုတယ် —
+  camera ပုံကနေချည်း တိုင်းတာ ယုံကြည်လို့ မရဘူး
+- Android head unit မှာ camera ၄ လုံးလုံး input လက်ခံနိုင်တဲ့ hardware လိုတယ်
+- ဒါက ဘေးကင်းရေး စနစ်မို့ latency နဲ့ fail-safe က အရေးအကြီးဆုံးပဲ
+
+## နောက်အဆင့်များ
+
+1. **Slice 2** — USB camera ၁ လုံး အစစ်ချိတ်ပြီး feed ပြသ + recording
+2. **Slice 3** — camera ၄ လုံး + calibration pattern + bird-view stitching
+3. **Slice 4** — ultrasonic sensor + အကွာအဝေး အစစ် + warning အသံ
+4. **Slice 5** — Android head unit app (Kotlin) + reverse/steering signal
+5. **Slice 6** — ကားအစစ်မှာ တပ်ဆင် စမ်းသပ် + calibration tool မြန်မာလို
+
+အသေးစိတ်: [docs/ROADMAP.md](docs/ROADMAP.md)
