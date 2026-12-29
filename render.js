@@ -511,6 +511,7 @@
                     rearRight: [0.72, -0.72], rear: [0, -1], rearLeft: [-0.72, -0.72],
                     left: [-1, 0], frontLeft: [-0.72, 0.72] };
     var d = opts.distances || {};
+    var obstacleMarks = [];
     Object.keys(zonePos).forEach(function (z) {
       var dist = d[z];
       if (dist === null || dist === undefined) return;
@@ -518,11 +519,9 @@
       var r = base + Math.min(dist, 3.2);
       var lv = opts.warningLevel ? opts.warningLevel(dist) : 0;
       var col = ["#5d6b7a", "#c9a13c", "#d96f35", "#c22e24"][lv];
-      cone(faces, zonePos[z][0] * r, zonePos[z][1] * r, col);
+      obstacleMarks.push({ x: zonePos[z][0] * r, y: zonePos[z][1] * r, col: col, dist: dist });
     });
 
-    [[-6.8, 5.4, 0.95], [6.9, 4.8, 0.85], [-7.0, -4.6, 0.9], [7.0, -5.2, 1.0], [-4.2, 7.0, 0.8], [4.6, 6.9, 0.85]]
-      .forEach(function (tp) { tree3d(faces, tp[0], tp[1], tp[2]); });
 
     faces = faces.concat(carFaces(opts.type || "suv", opts.color || "#8a929c"));
 
@@ -560,6 +559,59 @@
       }
     };
     groundDrawn.forEach(drawFace);
+
+    // Real surroundings: stitched camera texture mapped onto the ground plane.
+    if (opts.groundTexture) {
+      var tex = opts.groundTexture;
+      var gx0 = -3.2, gx1 = 3.2, gy0 = -3.7, gy1 = 3.7, cells = 14;
+      for (var ix = 0; ix < cells; ix++) for (var iy = 0; iy < cells; iy++) {
+        var wx0 = gx0 + (gx1 - gx0) * ix / cells, wx1 = gx0 + (gx1 - gx0) * (ix + 1) / cells;
+        var wy0 = gy0 + (gy1 - gy0) * iy / cells, wy1 = gy0 + (gy1 - gy0) * (iy + 1) / cells;
+        var corners = [[wx0, wy1], [wx1, wy1], [wx1, wy0], [wx0, wy0]];
+        var uvs = [[ix / cells, iy / cells], [(ix + 1) / cells, iy / cells],
+                   [(ix + 1) / cells, (iy + 1) / cells], [ix / cells, (iy + 1) / cells]];
+        [[0, 1, 2], [0, 2, 3]].forEach(function (tri) {
+          var p0 = project([corners[tri[0]][0], corners[tri[0]][1], 0.01], cam, W, H);
+          var p1 = project([corners[tri[1]][0], corners[tri[1]][1], 0.01], cam, W, H);
+          var p2 = project([corners[tri[2]][0], corners[tri[2]][1], 0.01], cam, W, H);
+          var u0 = uvs[tri[0]][0] * tex.width, v0 = uvs[tri[0]][1] * tex.height;
+          var u1 = uvs[tri[1]][0] * tex.width, v1 = uvs[tri[1]][1] * tex.height;
+          var u2 = uvs[tri[2]][0] * tex.width, v2 = uvs[tri[2]][1] * tex.height;
+          var den = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
+          if (!den) return;
+          ctx.save();
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+          ctx.closePath(); ctx.clip();
+          ctx.transform((p1.x - p0.x) / den * (v2 - v0) - (p2.x - p0.x) / den * (v1 - v0),
+                        (p1.y - p0.y) / den * (v2 - v0) - (p2.y - p0.y) / den * (v1 - v0),
+                        -(p1.x - p0.x) / den * (u2 - u0) + (p2.x - p0.x) / den * (u1 - u0),
+                        -(p1.y - p0.y) / den * (u2 - u0) + (p2.y - p0.y) / den * (u1 - u0),
+                        p0.x, p0.y);
+          ctx.translate(-u0, -v0);
+          ctx.drawImage(tex, 0, 0);
+          ctx.restore();
+        });
+      }
+    }
+    // obstacle distance rings + labels on the ground (sensor data, not scenery)
+    obstacleMarks.forEach(function (m) {
+      var c = project([m.x, m.y, 0.02], cam, W, H);
+      ctx.strokeStyle = m.col; ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (var a = 0; a <= 24; a++) {
+        var ang = a / 24 * Math.PI * 2;
+        var pp = project([m.x + Math.cos(ang) * 0.32, m.y + Math.sin(ang) * 0.32, 0.02], cam, W, H);
+        if (a === 0) ctx.moveTo(pp.x, pp.y); else ctx.lineTo(pp.x, pp.y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = "rgba(10,14,20,.78)";
+      var txt = m.dist.toFixed(1) + " m";
+      ctx.font = "bold 13px system-ui"; ctx.textAlign = "center";
+      var tw = ctx.measureText(txt).width + 12;
+      ctx.fillRect(c.x - tw / 2, c.y - 26, tw, 18);
+      ctx.fillStyle = "#fff"; ctx.fillText(txt, c.x, c.y - 13);
+    });
+
     // wheels under bodywork so far wheels hide behind the car
     var L = opts.type === "van" ? 5.0 : 4.6;
     [[-0.95, L/2 - 0.95], [0.95, L/2 - 0.95], [-0.95, -L/2 + 0.95], [0.95, -L/2 + 0.95]]

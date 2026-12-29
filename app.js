@@ -30,7 +30,7 @@
   state.sensorDistances = null;
   state.sensorAt = 0;
   state.beepOn = true;
-  state.yaw = 0.7; state.pitch = 0.52;
+  state.yaw = -0.65; state.pitch = 0.45;
 
   function distances() {
     var d = {};
@@ -168,17 +168,59 @@
     ctx.fillText(txt, 30, 41);
   }
 
+
+  // Stitched bird-view image used as the 3D ground texture: the real
+  // surroundings come from the cameras, exactly like OEM 3D surround view.
+  var texCanvas = document.createElement("canvas");
+  texCanvas.width = 880; texCanvas.height = 620;
+  function groundTexture() {
+    var tctx = texCanvas.getContext("2d");
+    tctx.fillStyle = "#2c3036"; tctx.fillRect(0, 0, 880, 620);
+    var any = false;
+    L.SLOTS.forEach(function (slot) {
+      var video = document.getElementById("thumb-" + slot);
+      if (!Cam.streamFor(slot) || !video.videoWidth) return;
+      any = true;
+      var srcFrac = calib[slot] || Stitch.defaultSrc();
+      var src = srcFrac.map(function (p) {
+        return { x: p.x * video.videoWidth, y: p.y * video.videoHeight };
+      });
+      var H = Stitch.homography(src, Stitch.defaultDst(slot));
+      if (H) Stitch.drawWarped(tctx, video, video.videoWidth, video.videoHeight, H);
+    });
+    if (!any && new URLSearchParams(location.search).get("demo3d")) {
+      // Synthetic top-down road texture, only to preview the OEM-style
+      // camera-textured ground before real cameras are connected.
+      tctx.fillStyle = "#3a3e45"; tctx.fillRect(0, 0, 880, 620);
+      tctx.fillStyle = "#4c5a42"; tctx.fillRect(0, 0, 120, 620); tctx.fillRect(760, 0, 120, 620);
+      for (var i = 0; i < 900; i++) {
+        tctx.fillStyle = i % 2 ? "rgba(255,255,255,.05)" : "rgba(0,0,0,.12)";
+        tctx.fillRect((i * 173) % 880, (i * 311) % 620, 3, 3);
+      }
+      tctx.fillStyle = "#e8e8e2";
+      tctx.fillRect(150, 0, 7, 620); tctx.fillRect(723, 0, 7, 620);
+      for (var y = 10; y < 620; y += 70) tctx.fillRect(436, y, 8, 38);
+      tctx.strokeStyle = "#f2c14e"; tctx.lineWidth = 6;
+      tctx.strokeRect(300, 150, 280, 320);
+      return texCanvas;
+    }
+    return any ? texCanvas : null;
+  }
+
   function render() {
     var d = distances();
     state.view = state.manual === "3d" && state.gear !== "R"
       ? "3d" : L.activeView(state.gear, state.manual);
     if (state.view === "3d") {
+      var tex = groundTexture();
       Render.draw3D(ctx, canvas.width, canvas.height, {
         type: state.car.type, color: state.car.color,
         yaw: state.yaw, pitch: state.pitch,
-        distances: d, warningLevel: L.warningLevel
+        distances: d, warningLevel: L.warningLevel,
+        groundTexture: tex
       });
-      label("3D VIEW — ဆွဲလှည့်ပါ");
+      label(tex ? "3D — camera ပတ်ဝန်းကျင် အစစ် · ဆွဲလှည့်ပါ"
+                : "3D — camera မရှိသေး · ကား model သက်သက်");
     }
     else if (state.view === "bird" && state.stitch) drawStitched(d);
     else if (state.view === "bird") drawBird(d);
@@ -457,7 +499,7 @@
     document.getElementById("stitchBtn").click();
   var auto = new URLSearchParams(location.search).get("autocam");
   if (auto && L.isSlot(auto)) {
-    state.slot = auto; if (!state.stitch) state.manual = auto;
+    state.slot = auto; if (!state.stitch && !viewParam) state.manual = auto;
     document.getElementById("camStart").click();
   }
 })();
