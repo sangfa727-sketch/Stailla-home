@@ -36,6 +36,7 @@
       <button data-view="rear">နောက်</button>
       <button data-view="left">ဘယ်</button>
       <button data-view="right">ညာ</button>
+      <button data-view="split">◧ Bird+Camera</button>
       <button data-view="3d">🧊 3D လှည့်</button>
     </div>
     <p class="hint">3D view မှာ ပုံကို လက်နဲ့ ဆွဲလှည့်လို့ရတယ်။</p>
@@ -79,6 +80,8 @@
       <button id="calibBtn">🎯 Calibration အမှတ်ချ</button>
       <button id="calibReset">Reset</button>
     </div>
+    <label class="hint">Fisheye ပြင် (k) <span id="fishVal">0.00</span></label>
+    <input type="range" id="fishRange" min="-60" max="60" value="0">
     <p class="hint" id="calibStatus">Calibration: camera view ဖွင့်ပြီး မြေပြင်အမှတ် ၄ ခုကို အစဉ်လိုက် (ဘယ်အပေါ် → ညာအပေါ် → ညာအောက် → ဘယ်အောက်) နှိပ်ပါ။ အမှတ်တွေကို သိမ်းထားပေးမယ်။</p>
 
     <h2>Ultrasonic အကွာအဝေး (ESP32)</h2>

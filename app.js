@@ -120,7 +120,8 @@
       any = true;
       var srcFrac = calib[slot] || Stitch.defaultSrc();
       var src = srcFrac.map(function (p) {
-        return { x: p.x * video.videoWidth, y: p.y * video.videoHeight };
+        return Stitch.undistort(p.x * video.videoWidth, p.y * video.videoHeight,
+                                video.videoWidth, video.videoHeight);
       });
       var H = Stitch.homography(src, Stitch.defaultDst(slot));
       if (H) Stitch.drawWarped(ctx, video, video.videoWidth, video.videoHeight, H);
@@ -183,7 +184,8 @@
       any = true;
       var srcFrac = calib[slot] || Stitch.defaultSrc();
       var src = srcFrac.map(function (p) {
-        return { x: p.x * video.videoWidth, y: p.y * video.videoHeight };
+        return Stitch.undistort(p.x * video.videoWidth, p.y * video.videoHeight,
+                                video.videoWidth, video.videoHeight);
       });
       var H = Stitch.homography(src, Stitch.defaultDst(slot));
       if (H) Stitch.drawWarped(tctx, video, video.videoWidth, video.videoHeight, H);
@@ -207,10 +209,55 @@
     return any ? texCanvas : null;
   }
 
+
+  function anyCameraLive() {
+    return L.SLOTS.some(function (s) { return !!Cam.streamFor(s); });
+  }
+
+  // OEM-style split: bird view left, selected/rear camera right.
+  function drawSplit(d) {
+    var W = canvas.width, H = canvas.height, half = W / 2;
+    ctx.fillStyle = "#10161f"; ctx.fillRect(0, 0, W, H);
+    // left: bird (stitched camera texture, or simulator ground)
+    var tex = groundTexture();
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, half, H); ctx.clip();
+    if (tex) ctx.drawImage(tex, 0, 0, half, H);
+    else { ctx.translate(-half / 2, 0); drawBird(d); }
+    ctx.restore();
+    if (tex) { drawCar(half / 2, H / 2, 64, 125); }
+    // right: camera
+    var slot = state.gear === "R" ? "rear"
+      : L.isSlot(state.manual) ? state.manual : "front";
+    var video = document.getElementById("thumb-" + slot);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(half, 0, half, H); ctx.clip();
+    if (Cam.streamFor(slot) && video.videoWidth) {
+      var scale = Math.max(half / video.videoWidth, H / video.videoHeight);
+      var dw = video.videoWidth * scale, dh = video.videoHeight * scale;
+      ctx.drawImage(video, half + (half - dw) / 2, (H - dh) / 2, dw, dh);
+    } else {
+      ctx.translate(half / 2, 0);
+      Render.drawScene(ctx, W, H, slot, d[slot], state.phase);
+    }
+    ctx.restore();
+    // divider + labels + rear distance
+    ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fillRect(half - 1, 0, 2, H);
+    label(tex ? "BIRD VIEW — camera အစစ်" : "BIRD VIEW — simulator");
+    var dist = d[slot];
+    ctx.fillStyle = "rgba(10,14,20,.72)";
+    ctx.fillRect(half + 14, 14, 230, 34);
+    ctx.fillStyle = "#2ee6c8"; ctx.font = "bold 17px system-ui"; ctx.textAlign = "left";
+    ctx.fillText(ZONE_LABEL[slot] + " camera" +
+      (dist === null || dist === undefined ? "" : " · " + dist.toFixed(1) + " m"),
+      half + 26, 37);
+  }
+
   function render() {
     var d = distances();
-    state.view = state.manual === "3d" && state.gear !== "R"
-      ? "3d" : L.activeView(state.gear, state.manual);
+    state.view = state.gear === "R" ? "split"
+      : (state.manual === "3d" || state.manual === "split")
+        ? state.manual : L.activeView(state.gear, state.manual);
     if (state.view === "3d") {
       var tex = groundTexture();
       Render.draw3D(ctx, canvas.width, canvas.height, {
@@ -222,13 +269,14 @@
       label(tex ? "3D — camera ပတ်ဝန်းကျင် အစစ် · ဆွဲလှည့်ပါ"
                 : "3D — camera မရှိသေး · ကား model သက်သက်");
     }
-    else if (state.view === "bird" && state.stitch) drawStitched(d);
+    else if (state.view === "split") drawSplit(d);
+    else if (state.view === "bird" && (state.stitch || anyCameraLive())) drawStitched(d);
     else if (state.view === "bird") drawBird(d);
     else drawCamera(state.view, d);
     // Live camera overlay: real feed replaces the simulated camera view.
     var live = document.getElementById("liveVideo");
     var liveLabel = document.getElementById("liveLabel");
-    var stream = state.view !== "bird" ? Cam.streamFor(state.view) : null;
+    var stream = L.isSlot(state.view) ? Cam.streamFor(state.view) : null;
     if (stream) {
       if (live.srcObject !== stream) live.srcObject = stream;
       live.classList.remove("hidden");
@@ -335,7 +383,20 @@
       var thumb = document.getElementById("thumb-" + state.slot);
       thumb.srcObject = stream;
       setStatus(ZONE_LABEL[state.slot] + " camera live ဖြစ်ပြီ။ View ခလုတ်နဲ့ ကြည့်ပါ။");
-      refreshDevices(); render();
+      var fishRange = document.getElementById("fishRange");
+  var savedK = parseFloat(localStorage.getItem("car360-fisheye") || "0");
+  fishRange.value = Math.round(savedK * 100);
+  document.getElementById("fishVal").textContent = savedK.toFixed(2);
+  Stitch.setFisheye(savedK);
+  fishRange.addEventListener("input", function () {
+    var k = fishRange.value / 100;
+    Stitch.setFisheye(k);
+    document.getElementById("fishVal").textContent = k.toFixed(2);
+    localStorage.setItem("car360-fisheye", String(k));
+    render();
+  });
+
+  refreshDevices(); render();
     }).catch(function (err) {
       setStatus("Camera ဖွင့်မရဘူး: " + err.name + " — permission / USB ချိတ်ဆက်မှု စစ်ပါ။");
     });
@@ -492,7 +553,7 @@
 
   // Kiosk autostart: ?autocam=front (head unit boot)
   var viewParam = new URLSearchParams(location.search).get("view");
-  if (viewParam && (L.isSlot(viewParam) || viewParam === "3d")) { state.manual = viewParam; render(); }
+  if (viewParam && (L.isSlot(viewParam) || viewParam === "3d" || viewParam === "split")) { state.manual = viewParam; render(); }
   if (new URLSearchParams(location.search).get("demo") === "1")
     document.getElementById("demoSensorBtn").click();
   if (new URLSearchParams(location.search).get("stitch") === "1")

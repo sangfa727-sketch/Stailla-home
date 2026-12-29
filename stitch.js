@@ -2,8 +2,9 @@
 // Each camera is warped onto the ground plane with a homography solved
 // from 4 calibration points (ground markers the installer clicks in the
 // camera image, matched to known positions around the car).
-// NOTE: this assumes a flat ground plane and does NOT remove fisheye
-// distortion — real kits undistort first. Good enough to prove the path.
+// Fisheye undistortion: radial model r' = r(1 + k r^2), k adjustable
+// per install (slider in calibration panel, stored in localStorage).
+// Flat-ground assumption remains, as in OEM surround view.
 (function (root) {
   "use strict";
 
@@ -47,13 +48,26 @@
   // Warp an image/video onto ctx through H by subdividing into a grid of
   // triangles, each drawn with an affine transform (canvas has no native
   // perspective warp). grid 12x9 is a good quality/speed balance.
+  var fisheyeK = 0;
+  function setFisheye(k) { fisheyeK = k || 0; }
+  function undistort(x, y, w, h) {
+    if (!fisheyeK) return { x: x, y: y };
+    var cx = w / 2, cy = h / 2;
+    var dx = (x - cx) / cx, dy = (y - cy) / cy;
+    var r2 = dx * dx + dy * dy;
+    var f = 1 + fisheyeK * r2;
+    return { x: cx + dx * f * cx, y: cy + dy * f * cy };
+  }
+
   function drawWarped(ctx, img, imgW, imgH, H, gridX, gridY) {
-    gridX = gridX || 12; gridY = gridY || 9;
+    gridX = gridX || 16; gridY = gridY || 12;
     var pts = [];
     for (var gy = 0; gy <= gridY; gy++) {
       pts.push([]);
-      for (var gx = 0; gx <= gridX; gx++)
-        pts[gy].push(applyH(H, gx / gridX * imgW, gy / gridY * imgH));
+      for (var gx = 0; gx <= gridX; gx++) {
+        var u = undistort(gx / gridX * imgW, gy / gridY * imgH, imgW, imgH);
+        pts[gy].push(applyH(H, u.x, u.y));
+      }
     }
     for (var y = 0; y < gridY; y++)
       for (var x = 0; x < gridX; x++) {
@@ -108,6 +122,7 @@
   }
 
   var api = { homography: homography, applyH: applyH, drawWarped: drawWarped,
+              setFisheye: setFisheye, undistort: undistort,
               defaultDst: defaultDst, defaultSrc: defaultSrc };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.Car360Stitch = api;
