@@ -383,6 +383,8 @@
       var thumb = document.getElementById("thumb-" + state.slot);
       thumb.srcObject = stream;
       setStatus(ZONE_LABEL[state.slot] + " camera live ဖြစ်ပြီ။ View ခလုတ်နဲ့ ကြည့်ပါ။");
+      var badge = document.querySelector(".badge-sim");
+      if (badge) badge.textContent = "● LIVE CAMERA ချိတ်ထားတယ်";
       var fishRange = document.getElementById("fishRange");
   var savedK = parseFloat(localStorage.getItem("car360-fisheye") || "0");
   fishRange.value = Math.round(savedK * 100);

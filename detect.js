@@ -29,12 +29,17 @@
   function load() {
     if (model) return Promise.resolve(model);
     if (loading) return loading;
-    loading = loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js")
+    loading = Promise.race([
+      loadScript("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js")
       .then(function () {
         return loadScript("https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js");
       })
       .then(function () { return root.cocoSsd.load({ base: "lite_mobilenet_v2" }); })
-      .then(function (m) { model = m; return m; });
+      .then(function (m) { model = m; return m; }),
+      new Promise(function (_, rej) {
+        setTimeout(function () { rej(new Error("model load timeout")); }, 45000);
+      })
+    ]);
     return loading;
   }
 
