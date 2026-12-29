@@ -19,10 +19,30 @@
   var ZONE_LABEL = { frontLeft: "ရှေ့-ဘယ်", front: "ရှေ့", frontRight: "ရှေ့-ညာ",
     right: "ညာ", rearRight: "နောက်-ညာ", rear: "နောက်", rearLeft: "နောက်-ဘယ်", left: "ဘယ်" };
 
+  var Sensors = window.Car360Sensors;
+  var smoother = Sensors.createSmoother();
+  state.sensorDistances = null;
+  state.sensorAt = 0;
+  state.beepOn = true;
+
   function distances() {
     var d = {};
     L.ZONES.forEach(function (z) { d[z] = L.simulatedDistance(z, state.phase); });
+    // Fresh sensor data (<1.5s old) overrides simulation zone by zone.
+    if (state.sensorDistances && Date.now() - state.sensorAt < 1500) {
+      L.ZONES.forEach(function (z) {
+        if (z in state.sensorDistances) d[z] = state.sensorDistances[z];
+      });
+    }
     return d;
+  }
+
+  function onSensorLine(line) {
+    var sample = Sensors.parseLine(line);
+    if (!sample) return;
+    state.sensorDistances = smoother.push(sample);
+    state.sensorAt = Date.now();
+    render();
   }
 
   function drawCar(cx, cy, w, h) {
@@ -192,7 +212,7 @@
     var ul = document.getElementById("zones");
     ul.innerHTML = L.ZONES.map(function (z) {
       return '<li class="lv' + L.warningLevel(d[z]) + '"><span>' + ZONE_LABEL[z] +
-             "</span><b>" + d[z].toFixed(1) + " m</b></li>";
+             "</span><b>" + (d[z] === null ? "—" : d[z].toFixed(1) + " m") + "</b></li>";
     }).join("");
     var near = L.nearestZone(d);
     var bar = document.getElementById("warnBar");
@@ -201,6 +221,24 @@
                         near.distance.toFixed(1) + " m — ရပ်ပါ";
       bar.classList.remove("hidden");
     } else bar.classList.add("hidden");
+    scheduleBeep(near ? near.distance : null);
+  }
+
+  var audioCtx = null, beepTimer = null, lastBeepAt = 0;
+  function scheduleBeep(nearest) {
+    var interval = state.beepOn ? Sensors.beepIntervalMs(nearest) : 0;
+    if (!interval) return;
+    var now = Date.now();
+    if (now - lastBeepAt < interval) return;
+    lastBeepAt = now;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.frequency.value = nearest <= 0.3 ? 1400 : 1000;
+      gain.gain.value = 0.08;
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.09);
+    } catch (e) { /* audio needs a user gesture first */ }
   }
 
   document.querySelectorAll("#viewBtns button").forEach(function (b) {
@@ -354,6 +392,65 @@
   });
 
   L.SLOTS.forEach(function (slot) {
+    // ---- Slice 4: ultrasonic sensors ----
+  var sensorStatus = document.getElementById("sensorStatus");
+  document.getElementById("serialBtn").addEventListener("click", function () {
+    if (!navigator.serial) {
+      sensorStatus.textContent = "ဒီ browser မှာ Web Serial မရှိဘူး — desktop Chrome သုံးပါ (Android head unit = native slice)။";
+      return;
+    }
+    navigator.serial.requestPort().then(function (port) {
+      return port.open({ baudRate: 115200 }).then(function () { return port; });
+    }).then(function (port) {
+      sensorStatus.textContent = "ESP32 ချိတ်ပြီးပြီ — sensor data ဖတ်နေတယ်…";
+      var reader = port.readable.getReader();
+      var decoder = new TextDecoder(), buf = "";
+      (function read() {
+        reader.read().then(function (res) {
+          if (res.done) return;
+          buf += decoder.decode(res.value, { stream: true });
+          var lines = buf.split("\n");
+          buf = lines.pop();
+          lines.forEach(onSensorLine);
+          read();
+        }).catch(function (err) {
+          sensorStatus.textContent = "Serial ပြတ်သွားတယ်: " + err.message;
+        });
+      })();
+    }).catch(function (err) {
+      sensorStatus.textContent = "ချိတ်မရဘူး: " + err.message;
+    });
+  });
+
+  var demoTimer = null;
+  document.getElementById("demoSensorBtn").addEventListener("click", function () {
+    if (demoTimer) {
+      clearInterval(demoTimer); demoTimer = null;
+      this.textContent = "Demo sensor";
+      sensorStatus.textContent = "Demo sensor ရပ်လိုက်ပြီ။";
+      return;
+    }
+    this.textContent = "Demo ရပ်";
+    sensorStatus.textContent = "Demo sensor feed — အစစ်နဲ့ လမ်းကြောင်းတူတူပဲ ဝင်တယ်။";
+    var t = 0;
+    var tick = function () {
+      t += 0.12;
+      var rear = Math.max(0.25, 1.6 - (t % 3) * 0.55);
+      onSensorLine(JSON.stringify({
+        frontLeft: 2.4, front: 3.1, frontRight: 2.2, right: 1.8,
+        rearRight: +(rear + 0.3).toFixed(2), rear: +rear.toFixed(2),
+        rearLeft: +(rear + 0.5).toFixed(2), left: 2.6
+      }));
+    };
+    tick();
+    demoTimer = setInterval(tick, 150);
+  });
+
+  document.getElementById("beepBtn").addEventListener("click", function () {
+    state.beepOn = !state.beepOn;
+    this.textContent = state.beepOn ? "🔔 Beep: ဖွင့်" : "🔕 Beep: ပိတ်";
+  });
+
     document.getElementById("thumb-" + slot)
       .addEventListener("loadedmetadata", render);
   });
@@ -362,6 +459,8 @@
   render();
 
   // Kiosk autostart: ?autocam=front (head unit boot)
+  if (new URLSearchParams(location.search).get("demo") === "1")
+    document.getElementById("demoSensorBtn").click();
   if (new URLSearchParams(location.search).get("stitch") === "1")
     document.getElementById("stitchBtn").click();
   var auto = new URLSearchParams(location.search).get("autocam");

@@ -8,7 +8,17 @@ Android head unit မှာ ပြသဖို့ ရည်ရွယ်ထား
 > 2026-12-29 မှာ Car360 အတွက် သုံးဖို့ ဆုံးဖြတ်ခဲ့တယ်။ နာမည်ကို
 > `Stailla-Car360` လို့ ပြောင်းရန် ကျန်သေးတယ် (Settings → General → Rename)။
 
-## အခုအခြေအနေ — Slice 3 (Calibration + Stitching)
+## အခုအခြေအနေ — Slice 4 (Ultrasonic အကွာအဝေး)
+
+ESP32 + HC-SR04/JSN-SR04T ၈ လုံး firmware (`firmware/esp32_ultrasonic.ino`)
+က JSON line ပို့တယ်၊ player က Web Serial နဲ့ ဖတ်ပြီး zone ၈ ခုရဲ့
+အကွာအဝေးအစစ်ကို simulation အစား ပြတယ်။ Median-of-3 smoothing,
+1.5s stale ဖြစ်ရင် simulation ပြန်သုံး၊ နီးလေ မြန်လေ parking beep
+(0.3m အောက် ဆက်တိုက်) ပါတယ်။ Web Serial က desktop Chrome မှာရတယ် —
+Android head unit အတွက် native slice လိုမယ်။ Demo sensor ခလုတ်နဲ့
+hardware မရှိဘဲ စမ်းလို့ရတယ်။
+
+## Slice 3 (Calibration + Stitching)
 
 Camera feed ကို homography နဲ့ မြေပြင်ပေါ် warp လုပ်ပြီး bird view မှာ
 ချုပ်ပြတယ် (`stitch.js`)။ Calibration: camera view မှာ မြေပြင်အမှတ်

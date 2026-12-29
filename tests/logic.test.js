@@ -50,4 +50,22 @@ assert.ok(Math.abs(c1.x - 200) < 1e-6 && Math.abs(c2.x - 150) < 1e-6);
 assert.strictEqual(S.homography(sq, sq.slice(0, 3)), null);
 for (const slot of L.SLOTS) assert.strictEqual(S.defaultDst(slot).length, 4);
 
+// sensors (sensors.js)
+const Sen = require("../sensors.js");
+let s = Sen.parseLine('{"front":1.234,"rear":null,"left":9.9,"bogus":1}');
+assert.deepStrictEqual(s, { front: 1.23, rear: null, left: null });
+assert.strictEqual(Sen.parseLine("not json"), null);
+assert.strictEqual(Sen.parseLine(""), null);
+s = Sen.parseLine("1.0,2.0,-1,1.5,0.5,0.4,0.6,2.5");
+assert.strictEqual(s.frontLeft, 1.0);
+assert.strictEqual(s.frontRight, null);
+assert.strictEqual(s.rear, 0.4);
+const sm = Sen.createSmoother();
+sm.push({ front: 2.0 }); sm.push({ front: 2.1 });
+assert.strictEqual(sm.push({ front: 0.1 }).front, 2.0); // spike killed by median
+assert.strictEqual(sm.push({ front: null }).front, null);
+assert.strictEqual(Sen.beepIntervalMs(2.0), 0);
+assert.strictEqual(Sen.beepIntervalMs(0.2), 120);
+assert.ok(Sen.beepIntervalMs(0.5) < Sen.beepIntervalMs(1.2));
+
 console.log("Car360 logic tests: all passed");

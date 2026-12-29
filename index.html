@@ -79,6 +79,14 @@
     </div>
     <p class="hint" id="calibStatus">Calibration: camera view ဖွင့်ပြီး မြေပြင်အမှတ် ၄ ခုကို အစဉ်လိုက် (ဘယ်အပေါ် → ညာအပေါ် → ညာအောက် → ဘယ်အောက်) နှိပ်ပါ။ အမှတ်တွေကို သိမ်းထားပေးမယ်။</p>
 
+    <h2>Ultrasonic အကွာအဝေး (ESP32)</h2>
+    <div class="btnrow">
+      <button id="serialBtn" class="primary">🔌 ESP32 ချိတ် (USB Serial)</button>
+      <button id="demoSensorBtn">Demo sensor</button>
+      <button id="beepBtn">🔔 Beep: ဖွင့်</button>
+    </div>
+    <p class="hint" id="sensorStatus">ESP32 firmware (firmware/esp32_ultrasonic.ino) က JSON line ပို့တယ်။ Web Serial က desktop Chrome မှာရတယ် — Android head unit အတွက် native slice လိုမယ်။</p>
+
     <div class="btnrow">
       <button id="playBtn" class="primary">▶ Scenario စတင်</button>
     </div>
@@ -90,6 +98,7 @@
 <script src="logic.js"></script>
 <script src="camera.js"></script>
 <script src="stitch.js"></script>
+<script src="sensors.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
