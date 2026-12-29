@@ -37,4 +37,17 @@ assert.strictEqual(L.nextFreeSlot({}), "front");
 assert.strictEqual(L.nextFreeSlot({ front: true, rear: true }), "left");
 assert.strictEqual(L.nextFreeSlot({ front: 1, rear: 1, left: 1, right: 1 }), null);
 
+// homography (stitch.js)
+const S = require("../stitch.js");
+const sq = [{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:0,y:100}];
+let H = S.homography(sq, sq);
+assert.deepStrictEqual(S.applyH(H, 30, 40), { x: 30, y: 40 });
+H = S.homography(sq, sq.map(p => ({ x: p.x + 50, y: p.y + 20 })));
+assert.deepStrictEqual(S.applyH(H, 0, 0), { x: 50, y: 20 });
+H = S.homography(sq, [{x:0,y:0},{x:200,y:0},{x:150,y:100},{x:50,y:100}]);
+const c1 = S.applyH(H, 100, 0), c2 = S.applyH(H, 100, 100);
+assert.ok(Math.abs(c1.x - 200) < 1e-6 && Math.abs(c2.x - 150) < 1e-6);
+assert.strictEqual(S.homography(sq, sq.slice(0, 3)), null);
+for (const slot of L.SLOTS) assert.strictEqual(S.defaultDst(slot).length, 4);
+
 console.log("Car360 logic tests: all passed");

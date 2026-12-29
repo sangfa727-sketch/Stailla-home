@@ -8,7 +8,15 @@ Android head unit မှာ ပြသဖို့ ရည်ရွယ်ထား
 > 2026-12-29 မှာ Car360 အတွက် သုံးဖို့ ဆုံးဖြတ်ခဲ့တယ်။ နာမည်ကို
 > `Stailla-Car360` လို့ ပြောင်းရန် ကျန်သေးတယ် (Settings → General → Rename)။
 
-## အခုအခြေအနေ — Slice 2 (Camera အစစ်)
+## အခုအခြေအနေ — Slice 3 (Calibration + Stitching)
+
+Camera feed ကို homography နဲ့ မြေပြင်ပေါ် warp လုပ်ပြီး bird view မှာ
+ချုပ်ပြတယ် (`stitch.js`)။ Calibration: camera view မှာ မြေပြင်အမှတ်
+၄ ခု နှိပ်ချ၊ localStorage မှာ သိမ်း၊ slot တိုင်းအတွက် သီးသန့်။
+သတိ: fisheye distortion မဖြုတ်ရသေးဘူး — kit အစစ်တွေက undistort
+အရင်လုပ်တယ်။ မြေပြင် ညီတယ်လို့ ယူဆထားတယ်။
+
+## Slice 2 (Camera အစစ်)
 
 Browser `getUserMedia` နဲ့ camera အစစ် ချိတ်လို့ရပြီ (built-in / USB UVC):
 slot ၄ ခု (ရှေ့/နောက်/ဘယ်/ညာ) သတ်မှတ်၊ device ရွေး၊ live feed က
@@ -37,7 +45,7 @@ WebView က USB camera ကို မမြင်ရင် native Kotlin slice �
 ## နောက်အဆင့်များ
 
 1. ~~Slice 2 — USB camera feed + recording~~ (ပြီး)
-2. **Slice 3** — camera ၄ လုံး + calibration pattern + bird-view stitching
+2. ~~Slice 3 — calibration + bird-view stitching~~ (ပြီး၊ fisheye undistort ကျန်)
 3. **Slice 4** — ultrasonic sensor + အကွာအဝေး အစစ် + warning အသံ
 4. **Slice 5** — Android head unit app (Kotlin) + reverse/steering signal
 5. **Slice 6** — ကားအစစ်မှာ တပ်ဆင် စမ်းသပ် + calibration tool မြန်မာလို

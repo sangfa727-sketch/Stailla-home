@@ -71,6 +71,14 @@
     </div>
     <p class="hint" id="camStatus">Camera permission လိုတယ်။ HTTPS/localhost မှာပဲ အလုပ်လုပ်တယ်။ USB camera ကို Android က camera အဖြစ် မြင်မှ ဒီနေရာမှာ ပေါ်မယ်။</p>
 
+    <h2>Calibration + Stitching</h2>
+    <div class="btnrow">
+      <button id="stitchBtn">🧩 Stitch bird view</button>
+      <button id="calibBtn">🎯 Calibration အမှတ်ချ</button>
+      <button id="calibReset">Reset</button>
+    </div>
+    <p class="hint" id="calibStatus">Calibration: camera view ဖွင့်ပြီး မြေပြင်အမှတ် ၄ ခုကို အစဉ်လိုက် (ဘယ်အပေါ် → ညာအပေါ် → ညာအောက် → ဘယ်အောက်) နှိပ်ပါ။ အမှတ်တွေကို သိမ်းထားပေးမယ်။</p>
+
     <div class="btnrow">
       <button id="playBtn" class="primary">▶ Scenario စတင်</button>
     </div>
@@ -81,6 +89,7 @@
 <footer>Stailla Car360 · Slice 1 simulator — နောက်အဆင့်: USB camera အစစ် + calibration stitching</footer>
 <script src="logic.js"></script>
 <script src="camera.js"></script>
+<script src="stitch.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

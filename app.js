@@ -9,6 +9,12 @@
   var state = { view: "bird", manual: null, gear: "D", steer: 0, playing: false, phase: 0,
                 slot: "front", deviceId: null };
   var Cam = window.Car360Camera;
+  var Stitch = window.Car360Stitch;
+  state.stitch = false;
+  state.calibrating = null; // slot name while collecting 4 points
+  state.calibPoints = [];
+  var calib = {};
+  try { calib = JSON.parse(localStorage.getItem("car360-calib") || "{}"); } catch (e) { calib = {}; }
 
   var ZONE_LABEL = { frontLeft: "ရှေ့-ဘယ်", front: "ရှေ့", frontRight: "ရှေ့-ညာ",
     right: "ညာ", rearRight: "နောက်-ညာ", rear: "နောက်", rearLeft: "နောက်-ဘယ်", left: "ဘယ်" };
@@ -98,6 +104,31 @@
     label("အပေါ်စီး 360° BIRD VIEW");
   }
 
+  function drawStitched(d) {
+    ctx.fillStyle = "#10161f"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    var any = false;
+    L.SLOTS.forEach(function (slot) {
+      var video = document.getElementById("thumb-" + slot);
+      if (!Cam.streamFor(slot) || !video.videoWidth) return;
+      any = true;
+      var srcFrac = calib[slot] || Stitch.defaultSrc();
+      var src = srcFrac.map(function (p) {
+        return { x: p.x * video.videoWidth, y: p.y * video.videoHeight };
+      });
+      var H = Stitch.homography(src, Stitch.defaultDst(slot));
+      if (H) Stitch.drawWarped(ctx, video, video.videoWidth, video.videoHeight, H);
+    });
+    if (!any) {
+      ctx.fillStyle = "#93a1b8"; ctx.font = "bold 20px system-ui"; ctx.textAlign = "center";
+      ctx.fillText("Camera အရင် စတင်ပါ — stitch လုပ်စရာ feed မရှိသေးဘူး",
+                   canvas.width / 2, canvas.height / 2);
+    }
+    var cx = canvas.width / 2, cy = canvas.height / 2;
+    zoneArcs(cx, cy, d);
+    drawCar(cx, cy, 128, 250);
+    label("STITCHED 360° BIRD VIEW");
+  }
+
   function drawCamera(view, d) {
     // Simulated single-camera feed: perspective ground + obstacle box.
     var g = ctx.createLinearGradient(0, 0, 0, canvas.height);
@@ -139,7 +170,9 @@
   function render() {
     var d = distances();
     state.view = L.activeView(state.gear, state.manual);
-    if (state.view === "bird") drawBird(d); else drawCamera(state.view, d);
+    if (state.view === "bird" && state.stitch) drawStitched(d);
+    else if (state.view === "bird") drawBird(d);
+    else drawCamera(state.view, d);
     // Live camera overlay: real feed replaces the simulated camera view.
     var live = document.getElementById("liveVideo");
     var liveLabel = document.getElementById("liveLabel");
@@ -262,13 +295,78 @@
     else setStatus("အရင် camera စတင်ပါ။");
   });
 
+  // ---- Slice 3: calibration + stitching ----
+  var calibStatus = document.getElementById("calibStatus");
+  var stitchTimer = null;
+  document.getElementById("stitchBtn").addEventListener("click", function () {
+    state.stitch = !state.stitch;
+    this.classList.toggle("active", state.stitch);
+    if (state.stitch) {
+      state.manual = "bird";
+      stitchTimer = setInterval(render, 100);
+      calibStatus.textContent = "Stitch bird view ဖွင့်ထားတယ် — camera feed တွေကို မြေပြင်ပေါ် warp လုပ်ပြနေတယ်။";
+    } else {
+      clearInterval(stitchTimer);
+      calibStatus.textContent = "Stitch ပိတ်လိုက်ပြီ။";
+    }
+    render();
+  });
+
+  document.getElementById("calibBtn").addEventListener("click", function () {
+    if (!Cam.streamFor(state.slot)) {
+      calibStatus.textContent = "အရင် " + ZONE_LABEL[state.slot] + " camera စတင်ပါ။";
+      return;
+    }
+    state.calibrating = state.slot;
+    state.calibPoints = [];
+    state.manual = state.slot;
+    calibStatus.textContent = ZONE_LABEL[state.slot] +
+      " calibration: မြေပြင်အမှတ် ၁/၄ (ဘယ်အပေါ်) ကို ပုံပေါ် နှိပ်ပါ။";
+    render();
+  });
+
+  document.getElementById("calibReset").addEventListener("click", function () {
+    delete calib[state.slot];
+    localStorage.setItem("car360-calib", JSON.stringify(calib));
+    calibStatus.textContent = ZONE_LABEL[state.slot] + " calibration reset ပြီးပြီ (default သုံးမယ်)။";
+    render();
+  });
+
+  document.getElementById("liveVideo").addEventListener("click", function (e) {
+    if (!state.calibrating) return;
+    var r = this.getBoundingClientRect();
+    state.calibPoints.push({
+      x: Math.round((e.clientX - r.left) / r.width * 1000) / 1000,
+      y: Math.round((e.clientY - r.top) / r.height * 1000) / 1000
+    });
+    var names = ["ဘယ်အပေါ်", "ညာအပေါ်", "ညာအောက်", "ဘယ်အောက်"];
+    if (state.calibPoints.length < 4) {
+      calibStatus.textContent = "အမှတ် " + (state.calibPoints.length + 1) +
+        "/၄ (" + names[state.calibPoints.length] + ") နှိပ်ပါ။";
+    } else {
+      calib[state.calibrating] = state.calibPoints;
+      localStorage.setItem("car360-calib", JSON.stringify(calib));
+      calibStatus.textContent = ZONE_LABEL[state.calibrating] +
+        " calibration သိမ်းပြီးပြီ။ Stitch bird view မှာ စစ်ကြည့်ပါ။";
+      state.calibrating = null;
+      state.calibPoints = [];
+    }
+  });
+
+  L.SLOTS.forEach(function (slot) {
+    document.getElementById("thumb-" + slot)
+      .addEventListener("loadedmetadata", render);
+  });
+
   refreshDevices();
   render();
 
   // Kiosk autostart: ?autocam=front (head unit boot)
+  if (new URLSearchParams(location.search).get("stitch") === "1")
+    document.getElementById("stitchBtn").click();
   var auto = new URLSearchParams(location.search).get("autocam");
   if (auto && L.isSlot(auto)) {
-    state.slot = auto; state.manual = auto;
+    state.slot = auto; if (!state.stitch) state.manual = auto;
     document.getElementById("camStart").click();
   }
 })();
