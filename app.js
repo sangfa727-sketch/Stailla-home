@@ -396,6 +396,31 @@
     render();
   });
 
+  // ---- AI object detection toggle ----
+  var detectOn = false;
+  document.getElementById("detectBtn").addEventListener("click", function () {
+    var btn = this, overlay = document.getElementById("detectOverlay");
+    var live = document.getElementById("liveVideo");
+    if (detectOn) {
+      detectOn = false;
+      Car360Detect.stop(overlay);
+      overlay.classList.add("hidden");
+      btn.textContent = "🤖 AI ခွဲခြား: ပိတ်";
+      return;
+    }
+    btn.textContent = "🤖 Model တင်နေတယ်…";
+    Car360Detect.load().then(function () {
+      detectOn = true;
+      overlay.classList.remove("hidden");
+      btn.textContent = "🤖 AI ခွဲခြား: ဖွင့်";
+      setStatus("AI ခွဲခြားမှု ဖွင့်ပြီ — လူ/ကား/ဆိုင်ကယ်/တိရစ္ဆာန် ခွဲပြမယ်။ အဆောက်အအုံကတော့ model မှာ မပါဘူး။");
+      Car360Detect.start(live, overlay, null);
+    }).catch(function () {
+      btn.textContent = "🤖 AI ခွဲခြား: ပိတ်";
+      setStatus("AI model တင်လို့ မရဘူး — internet လိုတယ် (ပထမအကြိမ် ~5MB)။");
+    });
+  });
+
   refreshDevices(); render();
     }).catch(function (err) {
       setStatus("Camera ဖွင့်မရဘူး: " + err.name + " — permission / USB ချိတ်ဆက်မှု စစ်ပါ။");

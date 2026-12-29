@@ -18,6 +18,7 @@
   <section class="stage">
     <canvas id="view" width="880" height="620"></canvas>
     <video id="liveVideo" class="hidden" autoplay playsinline muted></video>
+    <canvas id="detectOverlay" width="880" height="620" class="hidden"></canvas>
     <div id="liveLabel" class="live-label hidden"></div>
     <div id="warnBar" class="warn hidden"></div>
     <div id="thumbs" class="thumbs">
@@ -71,6 +72,7 @@
     <div class="btnrow" style="margin-top:8px">
       <button id="recBtn">● Record</button>
       <button id="snapBtn">Snapshot</button>
+      <button id="detectBtn">🤖 AI ခွဲခြား: ပိတ်</button>
     </div>
     <p class="hint" id="camStatus">Camera permission လိုတယ်။ HTTPS/localhost မှာပဲ အလုပ်လုပ်တယ်။ USB camera ကို Android က camera အဖြစ် မြင်မှ ဒီနေရာမှာ ပေါ်မယ်။</p>
 
@@ -120,6 +122,7 @@
 <script src="stitch.js"></script>
 <script src="sensors.js"></script>
 <script src="render.js"></script>
+<script src="detect.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
