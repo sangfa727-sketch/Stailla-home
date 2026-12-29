@@ -366,41 +366,74 @@
     quads.forEach(function (q) { faces.push({ pts: q, color: color, kind: kind }); });
   }
 
+
+  // Loft: rings of (x,z) points at successive y stations -> smooth body.
+  function loft(faces, stations, segKinds, color) {
+    for (var s = 0; s < stations.length - 1; s++) {
+      var A = stations[s], B = stations[s + 1];
+      for (var i = 0; i < A.ring.length; i++) {
+        var j = (i + 1) % A.ring.length;
+        faces.push({
+          pts: [[A.ring[i][0], A.y, A.ring[i][1]], [A.ring[j][0], A.y, A.ring[j][1]],
+                [B.ring[j][0], B.y, B.ring[j][1]], [B.ring[i][0], B.y, B.ring[i][1]]],
+          color: color, kind: segKinds[i] || "body"
+        });
+      }
+    }
+    // end caps
+    [stations[0], stations[stations.length - 1]].forEach(function (st) {
+      faces.push({ pts: st.ring.map(function (pt) { return [pt[0], st.y, pt[1]]; }),
+                   color: color, kind: "body" });
+    });
+  }
+  function ring(w, zBot, zMid, zTop, topW) {
+    return [[-w, zBot], [-w, zMid], [-w * 0.97, zTop - 0.10], [-topW, zTop],
+            [topW, zTop], [w * 0.97, zTop - 0.10], [w, zMid], [w, zBot]];
+  }
+
   function carFaces(type, color) {
     var faces = [];
-    var L = type === "van" ? 5.0 : 4.6, Wd = 1.85;
-    var bodyH = type === "suv" || type === "van" ? 0.95 : 0.82;
-    // lower body profile (y,z), front = +y
-    var body = [[-L/2, 0.28], [-L/2, bodyH - 0.12], [-L/2 + 0.25, bodyH],
-                [L/2 - 0.55, bodyH], [L/2 - 0.08, bodyH - 0.28], [L/2, 0.42],
-                [L/2 - 0.12, 0.24], [-L/2 + 0.12, 0.24]];
-    extrude(faces, body, -Wd/2, Wd/2, color, "body");
-    // cabin
-    var cab;
-    if (type === "van") cab = [[-L/2 + 0.15, bodyH], [-L/2 + 0.15, 1.95], [L/2 - 1.15, 1.95], [L/2 - 0.55, bodyH]];
-    else if (type === "suv") cab = [[-L/2 + 0.35, bodyH], [-L/2 + 0.55, 1.72], [0.55, 1.72], [1.35, bodyH]];
-    else if (type === "pickup") cab = [[-0.35, bodyH], [-0.25, 1.62], [0.75, 1.62], [1.45, bodyH]];
-    else cab = [[-1.55, bodyH], [-1.05, 1.42], [0.35, 1.42], [1.30, bodyH]];
-    extrude(faces, cab, -Wd/2 + 0.14, Wd/2 - 0.14, "#22303c", "glass");
-    // roof panel on cabin top
-    var topZ = Math.max.apply(null, cab.map(function (p) { return p[1]; }));
-    var topPts = cab.filter(function (p) { return p[1] === topZ; });
-    if (topPts.length >= 2) {
-      var yA = Math.min(topPts[0][0], topPts[1][0]), yB = Math.max(topPts[0][0], topPts[1][0]);
-      box(faces, 0, (yA + yB) / 2, topZ, Wd - 0.34, Math.max(0.3, yB - yA - 0.1), 0.045, color, "body");
-    }
-    // pickup bed walls
-    if (type === "pickup") {
-      box(faces, 0, -L/2 + 0.95, bodyH, Wd - 0.1, 1.8, 0.06, shade(color, 0.7), "body");
-    }
-    // lights
-    box(faces, -Wd/2 + 0.32, L/2 - 0.06, 0.58, 0.5, 0.1, 0.16, "#fff2c4", "light");
-    box(faces, Wd/2 - 0.32, L/2 - 0.06, 0.58, 0.5, 0.1, 0.16, "#fff2c4", "light");
-    box(faces, -Wd/2 + 0.34, -L/2 + 0.03, 0.62, 0.54, 0.08, 0.15, "#c22e24", "light");
-    box(faces, Wd/2 - 0.34, -L/2 + 0.03, 0.62, 0.54, 0.08, 0.15, "#c22e24", "light");
-    // mirrors
-    box(faces, -Wd/2 - 0.09, 1.05, bodyH + 0.12, 0.2, 0.12, 0.14, color, "body");
-    box(faces, Wd/2 + 0.09, 1.05, bodyH + 0.12, 0.2, 0.12, 0.14, color, "body");
+    var L = type === "van" ? 5.0 : 4.6;
+    var bodyTop = type === "suv" || type === "van" ? 0.98 : 0.86;
+    // body stations: rear -> front, tapering nose and tail
+    var st = [
+      { y: -L/2,        w: 0.80, top: bodyTop - 0.10 },
+      { y: -L/2 + 0.35, w: 0.92, top: bodyTop },
+      { y: -0.9,        w: 0.94, top: bodyTop },
+      { y: 0.7,         w: 0.94, top: bodyTop },
+      { y: L/2 - 0.75,  w: 0.92, top: bodyTop - 0.04 },
+      { y: L/2 - 0.28,  w: 0.86, top: bodyTop - 0.22 },
+      { y: L/2,         w: 0.72, top: 0.52 }
+    ].map(function (s) {
+      return { y: s.y, ring: ring(s.w, 0.24, 0.55, s.top, s.w * 0.80) };
+    });
+    loft(faces, st, [], color);
+    // cabin loft: glass sides, body-colour roof segment (index 3)
+    var cabTop = type === "van" ? 1.95 : type === "suv" ? 1.74 : type === "pickup" ? 1.64 : 1.44;
+    var cabSt;
+    if (type === "van") cabSt = [[-L/2 + 0.12, 0.80, cabTop], [L/2 - 1.25, 0.80, cabTop], [L/2 - 0.62, 0.78, bodyTop + 0.05]];
+    else if (type === "suv") cabSt = [[-L/2 + 0.42, 0.78, bodyTop + 0.06], [-L/2 + 0.72, 0.79, cabTop], [0.45, 0.79, cabTop], [1.38, 0.78, bodyTop + 0.04]];
+    else if (type === "pickup") cabSt = [[-0.42, 0.79, bodyTop + 0.05], [-0.30, 0.80, cabTop], [0.68, 0.80, cabTop], [1.48, 0.78, bodyTop + 0.03]];
+    else cabSt = [[-1.62, 0.77, bodyTop + 0.04], [-1.08, 0.78, cabTop], [0.30, 0.78, cabTop], [1.32, 0.77, bodyTop + 0.03]];
+    loft(faces, cabSt.map(function (s) {
+      return { y: s[0], ring: ring(s[1], bodyTop - 0.04, (bodyTop + s[2]) / 2, s[2], s[1] * 0.78) };
+    }), ["glass", "glass", "glass", "roof", "glass", "glass", "glass", "glass"], color);
+    if (type === "pickup") box(faces, 0, -L/2 + 0.95, bodyTop - 0.02, 1.66, 1.8, 0.05, shade(color, 0.68), "body");
+    // grille, bumpers, lights, mirrors, handles
+    box(faces, 0, L/2 - 0.02, 0.40, 0.85, 0.10, 0.24, "#22262c", "trim");
+    box(faces, 0, L/2 - 0.05, 0.22, 1.55, 0.14, 0.18, shade(color, 0.8), "body");
+    box(faces, 0, -L/2 + 0.02, 0.24, 1.6, 0.12, 0.2, shade(color, 0.8), "body");
+    box(faces, -0.60, L/2 - 0.10, 0.62, 0.46, 0.12, 0.15, "#fff2c4", "light");
+    box(faces, 0.60, L/2 - 0.10, 0.62, 0.46, 0.12, 0.15, "#fff2c4", "light");
+    box(faces, -0.58, -L/2 + 0.03, 0.66, 0.52, 0.09, 0.14, "#c22e24", "light");
+    box(faces, 0.58, -L/2 + 0.03, 0.66, 0.52, 0.09, 0.14, "#c22e24", "light");
+    box(faces, -1.02, 1.02, bodyTop + 0.14, 0.22, 0.13, 0.15, color, "body");
+    box(faces, 1.02, 1.02, bodyTop + 0.14, 0.22, 0.13, 0.15, color, "body");
+    [-0.35, 0.55].forEach(function (hy) {
+      box(faces, -0.95, hy, 0.78, 0.03, 0.22, 0.045, shade(color, 0.5), "trim");
+      box(faces, 0.95, hy, 0.78, 0.03, 0.22, 0.045, shade(color, 0.5), "trim");
+    });
+    // wheel-arch shadow discs behind wheels
     return faces;
   }
 
@@ -415,9 +448,45 @@
     ctx.beginPath(); ctx.ellipse(c.x, c.y, rx, ry, 0, 0, 7); ctx.fill();
     ctx.fillStyle = "#aab2bb";
     ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 0.45, ry * 0.45, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#6d757e"; ctx.lineWidth = Math.max(2, rx * 0.14);
+    for (var sp2 = 0; sp2 < 5; sp2++) {
+      var ang = sp2 / 5 * Math.PI * 2 + 0.5;
+      ctx.beginPath(); ctx.moveTo(c.x, c.y);
+      ctx.lineTo(c.x + Math.cos(ang) * rx * 0.42, c.y + Math.sin(ang) * ry * 0.42);
+      ctx.stroke();
+    }
     ctx.fillStyle = "#3a3f45";
     ctx.beginPath(); ctx.ellipse(c.x, c.y, rx * 0.16, ry * 0.16, 0, 0, 7); ctx.fill();
     return c.depth;
+  }
+
+
+  function cone(faces, cx, cy, color) {
+    box(faces, cx, cy, 0, 0.42, 0.42, 0.05, shade(color, 0.8), "obstacle");
+    var seg = 10;
+    for (var i = 0; i < seg; i++) {
+      var a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+      faces.push({ pts: [[cx + Math.cos(a0) * 0.20, cy + Math.sin(a0) * 0.20, 0.05],
+                         [cx + Math.cos(a1) * 0.20, cy + Math.sin(a1) * 0.20, 0.05],
+                         [cx, cy, 0.72]], color: color, kind: "obstacle" });
+      // white reflective band
+      faces.push({ pts: [[cx + Math.cos(a0) * 0.135, cy + Math.sin(a0) * 0.135, 0.30],
+                         [cx + Math.cos(a1) * 0.135, cy + Math.sin(a1) * 0.135, 0.30],
+                         [cx + Math.cos(a1) * 0.095, cy + Math.sin(a1) * 0.095, 0.45],
+                         [cx + Math.cos(a0) * 0.095, cy + Math.sin(a0) * 0.095, 0.45]],
+                   color: "#f2f2ee", kind: "obstacle" });
+    }
+  }
+
+  function tree3d(faces, cx, cy, s) {
+    box(faces, cx, cy, 0, 0.16 * s, 0.16 * s, 1.1 * s, "#4a3826", "tree");
+    var seg = 8;
+    for (var i = 0; i < seg; i++) {
+      var a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+      faces.push({ pts: [[cx + Math.cos(a0) * 0.85 * s, cy + Math.sin(a0) * 0.85 * s, 1.0 * s],
+                         [cx + Math.cos(a1) * 0.85 * s, cy + Math.sin(a1) * 0.85 * s, 1.0 * s],
+                         [cx, cy, 2.6 * s]], color: i % 2 ? "#386f3d" : "#2e5d33", kind: "tree" });
+    }
   }
 
   // opts: {type,color,yaw,pitch,distances:{zone:m}, warningLevel:fn}
@@ -449,8 +518,11 @@
       var r = base + Math.min(dist, 3.2);
       var lv = opts.warningLevel ? opts.warningLevel(dist) : 0;
       var col = ["#5d6b7a", "#c9a13c", "#d96f35", "#c22e24"][lv];
-      box(faces, zonePos[z][0] * r, zonePos[z][1] * r, 0, 0.55, 0.55, 0.75, col, "obstacle");
+      cone(faces, zonePos[z][0] * r, zonePos[z][1] * r, col);
     });
+
+    [[-6.8, 5.4, 0.95], [6.9, 4.8, 0.85], [-7.0, -4.6, 0.9], [7.0, -5.2, 1.0], [-4.2, 7.0, 0.8], [4.6, 6.9, 0.85]]
+      .forEach(function (tp) { tree3d(faces, tp[0], tp[1], tp[2]); });
 
     faces = faces.concat(carFaces(opts.type || "suv", opts.color || "#8a929c"));
 
@@ -479,7 +551,7 @@
       f.pts.forEach(function (p, i) { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
       ctx.closePath();
       ctx.fillStyle = f.kind === "glass"
-        ? shade("#33475a", f.shadeF + 0.25)
+        ? shade("#3d5a70", f.shadeF + 0.35)
         : shade(f.color[0] === "#" ? f.color : "#888888", f.shadeF);
       if (f.color[0] !== "#") ctx.fillStyle = f.color;
       ctx.fill();
