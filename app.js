@@ -6,7 +6,9 @@
   var L = window.Car360Logic;
   var canvas = document.getElementById("view");
   var ctx = canvas.getContext("2d");
-  var state = { view: "bird", manual: null, gear: "D", steer: 0, playing: false, phase: 0 };
+  var state = { view: "bird", manual: null, gear: "D", steer: 0, playing: false, phase: 0,
+                slot: "front", deviceId: null };
+  var Cam = window.Car360Camera;
 
   var ZONE_LABEL = { frontLeft: "ရှေ့-ဘယ်", front: "ရှေ့", frontRight: "ရှေ့-ညာ",
     right: "ညာ", rearRight: "နောက်-ညာ", rear: "နောက်", rearLeft: "နောက်-ဘယ်", left: "ဘယ်" };
@@ -138,6 +140,19 @@
     var d = distances();
     state.view = L.activeView(state.gear, state.manual);
     if (state.view === "bird") drawBird(d); else drawCamera(state.view, d);
+    // Live camera overlay: real feed replaces the simulated camera view.
+    var live = document.getElementById("liveVideo");
+    var liveLabel = document.getElementById("liveLabel");
+    var stream = state.view !== "bird" ? Cam.streamFor(state.view) : null;
+    if (stream) {
+      if (live.srcObject !== stream) live.srcObject = stream;
+      live.classList.remove("hidden");
+      liveLabel.textContent = "● LIVE " + ZONE_LABEL[state.view] + " CAMERA";
+      liveLabel.classList.remove("hidden");
+    } else {
+      live.classList.add("hidden");
+      liveLabel.classList.add("hidden");
+    }
     document.querySelectorAll("#viewBtns button").forEach(function (b) {
       b.classList.toggle("active", b.dataset.view === state.view);
     });
@@ -180,5 +195,80 @@
     else clearInterval(timer);
   });
 
+  // ---- Slice 2: real camera controls ----
+  var camStatus = document.getElementById("camStatus");
+  function setStatus(msg) { camStatus.textContent = msg; }
+
+  function refreshDevices() {
+    Cam.listDevices().then(function (devs) {
+      var box = document.getElementById("deviceBtns");
+      box.innerHTML = "";
+      if (!devs.length) { setStatus("Camera မတွေ့သေးဘူး — စတင်ခလုတ် နှိပ်ပြီး permission ပေးပါ။"); return; }
+      devs.forEach(function (dev, i) {
+        var b = document.createElement("button");
+        b.textContent = dev.label || ("Camera " + (i + 1));
+        if (state.deviceId === dev.deviceId) b.classList.add("active");
+        b.addEventListener("click", function () {
+          state.deviceId = dev.deviceId; refreshDevices();
+        });
+        box.appendChild(b);
+      });
+    });
+  }
+
+  document.querySelectorAll("#slotBtns button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      state.slot = b.dataset.slot;
+      document.querySelectorAll("#slotBtns button").forEach(function (x) {
+        x.classList.toggle("active", x === b);
+      });
+    });
+  });
+
+  document.getElementById("camStart").addEventListener("click", function () {
+    if (!Cam.supported()) { setStatus("ဒီ browser/head unit က camera access မပေးဘူး (HTTPS လိုတယ်)။"); return; }
+    setStatus("Camera ဖွင့်နေတယ်…");
+    Cam.start(state.slot, state.deviceId).then(function (stream) {
+      var thumb = document.getElementById("thumb-" + state.slot);
+      thumb.srcObject = stream;
+      setStatus(ZONE_LABEL[state.slot] + " camera live ဖြစ်ပြီ။ View ခလုတ်နဲ့ ကြည့်ပါ။");
+      refreshDevices(); render();
+    }).catch(function (err) {
+      setStatus("Camera ဖွင့်မရဘူး: " + err.name + " — permission / USB ချိတ်ဆက်မှု စစ်ပါ။");
+    });
+  });
+
+  document.getElementById("camStop").addEventListener("click", function () {
+    Cam.stop(state.slot);
+    document.getElementById("thumb-" + state.slot).srcObject = null;
+    setStatus(ZONE_LABEL[state.slot] + " camera ရပ်လိုက်ပြီ။");
+    render();
+  });
+
+  document.getElementById("recBtn").addEventListener("click", function () {
+    if (Cam.isRecording(state.slot)) {
+      Cam.stopRecording(state.slot);
+      this.textContent = "● Record";
+      setStatus("Recording သိမ်းပြီး download ကျလာမယ်။");
+    } else if (Cam.startRecording(state.slot)) {
+      this.textContent = "■ Record ရပ်";
+      setStatus(ZONE_LABEL[state.slot] + " recording စပြီ…");
+    } else setStatus("အရင် camera စတင်ပါ။");
+  });
+
+  document.getElementById("snapBtn").addEventListener("click", function () {
+    var thumb = document.getElementById("thumb-" + state.slot);
+    if (Cam.snapshot(state.slot, thumb)) setStatus("Snapshot download ကျလာမယ်။");
+    else setStatus("အရင် camera စတင်ပါ။");
+  });
+
+  refreshDevices();
   render();
+
+  // Kiosk autostart: ?autocam=front (head unit boot)
+  var auto = new URLSearchParams(location.search).get("autocam");
+  if (auto && L.isSlot(auto)) {
+    state.slot = auto; state.manual = auto;
+    document.getElementById("camStart").click();
+  }
 })();

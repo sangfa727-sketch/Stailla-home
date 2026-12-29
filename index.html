@@ -17,7 +17,15 @@
 <main>
   <section class="stage">
     <canvas id="view" width="880" height="620"></canvas>
+    <video id="liveVideo" class="hidden" autoplay playsinline muted></video>
+    <div id="liveLabel" class="live-label hidden"></div>
     <div id="warnBar" class="warn hidden"></div>
+    <div id="thumbs" class="thumbs">
+      <figure><video id="thumb-front" autoplay playsinline muted></video><figcaption>ရှေ့</figcaption></figure>
+      <figure><video id="thumb-rear" autoplay playsinline muted></video><figcaption>နောက်</figcaption></figure>
+      <figure><video id="thumb-left" autoplay playsinline muted></video><figcaption>ဘယ်</figcaption></figure>
+      <figure><video id="thumb-right" autoplay playsinline muted></video><figcaption>ညာ</figcaption></figure>
+    </div>
   </section>
 
   <aside class="panel">
@@ -45,6 +53,24 @@
     <h2>အတားအဆီး အကွာအဝေး (sensor simulation)</h2>
     <ul id="zones" class="zones"></ul>
 
+    <h2>Camera အစစ် (USB / built-in)</h2>
+    <div class="btnrow" id="slotBtns">
+      <button data-slot="front" class="active">ရှေ့ slot</button>
+      <button data-slot="rear">နောက် slot</button>
+      <button data-slot="left">ဘယ် slot</button>
+      <button data-slot="right">ညာ slot</button>
+    </div>
+    <div class="btnrow" id="deviceBtns" style="margin-top:8px"></div>
+    <div class="btnrow" style="margin-top:8px">
+      <button id="camStart" class="primary">📷 Camera စတင်</button>
+      <button id="camStop">ရပ်</button>
+    </div>
+    <div class="btnrow" style="margin-top:8px">
+      <button id="recBtn">● Record</button>
+      <button id="snapBtn">Snapshot</button>
+    </div>
+    <p class="hint" id="camStatus">Camera permission လိုတယ်။ HTTPS/localhost မှာပဲ အလုပ်လုပ်တယ်။ USB camera ကို Android က camera အဖြစ် မြင်မှ ဒီနေရာမှာ ပေါ်မယ်။</p>
+
     <div class="btnrow">
       <button id="playBtn" class="primary">▶ Scenario စတင်</button>
     </div>
@@ -54,6 +80,7 @@
 
 <footer>Stailla Car360 · Slice 1 simulator — နောက်အဆင့်: USB camera အစစ် + calibration stitching</footer>
 <script src="logic.js"></script>
+<script src="camera.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

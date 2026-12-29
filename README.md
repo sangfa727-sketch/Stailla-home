@@ -8,9 +8,15 @@ Android head unit မှာ ပြသဖို့ ရည်ရွယ်ထား
 > 2026-12-29 မှာ Car360 အတွက် သုံးဖို့ ဆုံးဖြတ်ခဲ့တယ်။ နာမည်ကို
 > `Stailla-Car360` လို့ ပြောင်းရန် ကျန်သေးတယ် (Settings → General → Rename)။
 
-## အခုအခြေအနေ — Slice 1 (Simulator)
+## အခုအခြေအနေ — Slice 2 (Camera အစစ်)
 
-Camera အစစ် မချိတ်ရသေးဘူး။ Browser မှာ ဖွင့်လို့ရတဲ့ simulator ပါတယ်:
+Browser `getUserMedia` နဲ့ camera အစစ် ချိတ်လို့ရပြီ (built-in / USB UVC):
+slot ၄ ခု (ရှေ့/နောက်/ဘယ်/ညာ) သတ်မှတ်၊ device ရွေး၊ live feed က
+simulated view အစား ပေါ်၊ thumbnail ၄ ခု၊ Record (webm download)၊
+Snapshot (PNG download) ပါတယ်။ HTTPS/localhost လိုတယ်။ Android head unit
+WebView က USB camera ကို မမြင်ရင် native Kotlin slice လိုမယ်။
+
+## Slice 1 (Simulator)
 
 - အပေါ်စီး 360° bird view (ကား + ပတ်လည် zone ၈ ခု + အကွာအဝေး label)
 - ရှေ့ / နောက် / ဘယ် / ညာ camera view ပြောင်းကြည့်လို့ရ
@@ -30,7 +36,7 @@ Camera အစစ် မချိတ်ရသေးဘူး။ Browser မှာ
 
 ## နောက်အဆင့်များ
 
-1. **Slice 2** — USB camera ၁ လုံး အစစ်ချိတ်ပြီး feed ပြသ + recording
+1. ~~Slice 2 — USB camera feed + recording~~ (ပြီး)
 2. **Slice 3** — camera ၄ လုံး + calibration pattern + bird-view stitching
 3. **Slice 4** — ultrasonic sensor + အကွာအဝေး အစစ် + warning အသံ
 4. **Slice 5** — Android head unit app (Kotlin) + reverse/steering signal

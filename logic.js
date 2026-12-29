@@ -59,7 +59,19 @@
     return Math.max(0.25, Math.round((base + wave) * 100) / 100);
   }
 
-  var api = { ZONES: ZONES, warningLevel: warningLevel, nearestZone: nearestZone,
+  var SLOTS = ["front", "rear", "left", "right"];
+
+  function isSlot(name) { return SLOTS.indexOf(name) >= 0; }
+
+  // First slot without a live camera, or null when all four are taken.
+  function nextFreeSlot(occupied) {
+    for (var i = 0; i < SLOTS.length; i++)
+      if (!occupied || !occupied[SLOTS[i]]) return SLOTS[i];
+    return null;
+  }
+
+  var api = { ZONES: ZONES, SLOTS: SLOTS, isSlot: isSlot, nextFreeSlot: nextFreeSlot,
+              warningLevel: warningLevel, nearestZone: nearestZone,
               activeView: activeView, pathOffset: pathOffset,
               simulatedDistance: simulatedDistance };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

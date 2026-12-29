@@ -31,4 +31,10 @@ for (let p = 0; p < 20; p += 0.5)
     assert.ok(v >= 0.25 && v <= 4, z + " " + v);
   }
 
+// camera slots
+assert.ok(L.isSlot("front") && L.isSlot("rear") && !L.isSlot("bird"));
+assert.strictEqual(L.nextFreeSlot({}), "front");
+assert.strictEqual(L.nextFreeSlot({ front: true, rear: true }), "left");
+assert.strictEqual(L.nextFreeSlot({ front: 1, rear: 1, left: 1, right: 1 }), null);
+
 console.log("Car360 logic tests: all passed");
